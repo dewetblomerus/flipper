@@ -1,6 +1,8 @@
 defmodule FlipperWeb.Router do
   use FlipperWeb, :router
 
+  import Oban.Web.Router
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -24,6 +26,12 @@ defmodule FlipperWeb.Router do
     live "/drafts/new", DraftLive.Form, :new
     live "/drafts/:id", DraftLive.Show, :show
     live "/auto", AutoLive
+  end
+
+  scope "/" do
+    pipe_through :browser
+
+    oban_dashboard("/oban")
   end
 
   # Other scopes may use custom stacks.

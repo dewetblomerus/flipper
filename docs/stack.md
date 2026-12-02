@@ -2,6 +2,6 @@
 
 - Elixir / Phoenix LiveView
 - PostgreSQL
-- Oban (open-source) for background jobs
+- Oban (open-source) for background jobs, with Oban Web at `/oban`
 - [Grounding DINO base](https://huggingface.co/IDEA-Research/grounding-dino-base) finds the product box from the draft title. Pillow crops and brightens the original photo. The local `python3` needs CPU PyTorch and `transformers`.
 - Fly.io — a small shared-cpu machine is sufficient
