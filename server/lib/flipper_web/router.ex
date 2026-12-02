@@ -21,11 +21,10 @@ defmodule FlipperWeb.Router do
 
     get "/photos/:id/edited", PhotoController, :edited
     get "/photos/:id", PhotoController, :show
-    live "/", DraftLive.Index, :index
+    live "/", AutoLive
     live "/drafts", DraftLive.Index, :index
     live "/drafts/new", DraftLive.Form, :new
     live "/drafts/:id", DraftLive.Show, :show
-    live "/auto", AutoLive
   end
 
   scope "/" do

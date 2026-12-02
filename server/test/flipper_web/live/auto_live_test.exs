@@ -11,10 +11,21 @@ defmodule FlipperWeb.AutoLiveTest do
   test "has nothing to decide while no draft is waiting on a person", %{conn: conn} do
     draft = fetched_draft(101)
 
-    {:ok, view, _html} = live(conn, ~p"/auto")
+    {:ok, view, _html} = live(conn, ~p"/")
 
     assert has_element?(view, "#auto-empty")
     refute shown?(view, draft)
+  end
+
+  test "the top bar links home, to drafts, and to Oban in a new tab", %{conn: conn} do
+    {:ok, view, html} = live(conn, ~p"/")
+
+    assert has_element?(view, "header a[href='/'] img")
+    assert has_element?(view, "header a[href='/drafts']", "Drafts")
+    assert has_element?(view, "header a[href='/oban'][target='_blank']", "Oban")
+    refute html =~ "github.com"
+    refute html =~ "phoenixframework.org"
+    refute html =~ "hexdocs"
   end
 
   test "shows the oldest draft first, and a pick shows the next", %{conn: conn} do
@@ -23,7 +34,7 @@ defmodule FlipperWeb.AutoLiveTest do
     edit(newer)
     edit(older)
 
-    {:ok, view, _html} = live(conn, ~p"/auto")
+    {:ok, view, _html} = live(conn, ~p"/")
 
     assert shown?(view, older)
     refute shown?(view, newer)
@@ -40,7 +51,7 @@ defmodule FlipperWeb.AutoLiveTest do
 
   test "shows a decision that arrives while the page is open", %{conn: conn} do
     draft = fetched_draft(301)
-    {:ok, view, _html} = live(conn, ~p"/auto")
+    {:ok, view, _html} = live(conn, ~p"/")
 
     edit(draft)
 
@@ -53,7 +64,7 @@ defmodule FlipperWeb.AutoLiveTest do
     older = fetched_draft(401)
     newer = fetched_draft(402)
     edit(newer)
-    {:ok, view, _html} = live(conn, ~p"/auto")
+    {:ok, view, _html} = live(conn, ~p"/")
 
     edit(older)
 
@@ -70,7 +81,7 @@ defmodule FlipperWeb.AutoLiveTest do
     second = fetched_draft(502)
     edit(first)
     edit(second)
-    {:ok, view, _html} = live(conn, ~p"/auto")
+    {:ok, view, _html} = live(conn, ~p"/")
 
     view |> child(first) |> element("#redo-edits") |> render_click()
 

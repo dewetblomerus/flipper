@@ -40,7 +40,7 @@ Pasting an id that already exists opens that draft.
 
 `/drafts` lists each draft with its first photo, furthest state first, then oldest eBay listing, and updates as drafts change. Refresh Drafts queues an import as a person's read, taking over a waiting unattended one. One import job waits or runs at a time. The page shows Refreshing, then the result. `/drafts/new` pastes a URL. `/drafts/:id` opens one.
 
-`/auto` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives.
+`/` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
 # To-do
 

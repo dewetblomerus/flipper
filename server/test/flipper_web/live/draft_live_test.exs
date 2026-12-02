@@ -31,7 +31,7 @@ defmodule FlipperWeb.DraftLiveTest do
       later = insert_photo(draft, 2)
       first = insert_photo(draft, 1)
 
-      {:ok, _index_live, html} = live(conn, ~p"/")
+      {:ok, _index_live, html} = live(conn, ~p"/drafts")
 
       assert html =~ ~s(src="#{~p"/photos/#{first}"}")
       refute html =~ ~s(src="#{~p"/photos/#{later}"}")
@@ -68,7 +68,7 @@ defmodule FlipperWeb.DraftLiveTest do
 
       assert {:ok, index_live, _html} =
                show_live
-               |> element("a[href='/drafts']")
+               |> element("main a[href='/drafts']")
                |> render_click()
                |> follow_redirect(conn, ~p"/drafts")
 
