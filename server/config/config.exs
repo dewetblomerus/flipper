@@ -17,10 +17,10 @@ config :flipper,
 config :flipper, Oban,
   repo: Flipper.Repo,
   # Every eBay cookie request runs in ebay_cookie_requests. The cooldown jitters its job
-  # starts, at least 5s apart.
+  # starts, at least 5s apart. Photo edits never reach eBay, so photos has no cooldown.
   queues: [
     ebay_cookie_requests: [limit: 1, dispatch_cooldown: :timer.seconds(10)],
-    photos: 1,
+    photos: 2,
     upkeep: 1
   ],
   cron: [
