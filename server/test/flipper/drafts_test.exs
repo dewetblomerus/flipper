@@ -10,7 +10,7 @@ defmodule Flipper.DraftsTest do
 
   @url "https://www.ebay.com/lstng?mode=SellLikeItem&draft_id=5345502780022&ReturnURL=https%3A%2F%2Fwww.ebay.com%2Fsh%2Flst%2Fdrafts"
 
-  test "list_drafts puts the furthest along first, then the oldest listing" do
+  test "list_drafts puts the furthest along first, finished last, then the oldest listing" do
     undated = listed_draft(1, "photos_taken", nil)
     newer = listed_draft(2, "photos_taken", ~U[2026-11-20 00:00:00.000000Z])
     older = listed_draft(3, "photos_taken", ~U[2026-11-10 00:00:00.000000Z])
@@ -18,17 +18,19 @@ defmodule Flipper.DraftsTest do
     finished = listed_draft(5, "finished", ~U[2026-11-24 00:00:00.000000Z])
 
     assert Enum.map(Drafts.list_drafts(), & &1.id) ==
-             Enum.map([finished, older, newer, undated, waiting], & &1.id)
+             Enum.map([older, newer, undated, waiting, finished], & &1.id)
   end
 
-  test "list_drafts ranks every state" do
+  test "list_drafts ranks every state, finished last" do
     drafts =
       Draft.states()
       |> Enum.with_index(1)
       |> Enum.map(fn {state, number} -> listed_draft(number, state, nil) end)
 
+    {finished, unfinished} = Enum.split_with(drafts, &(&1.state == "finished"))
+
     assert Enum.map(Drafts.list_drafts(), & &1.id) ==
-             drafts |> Enum.reverse() |> Enum.map(& &1.id)
+             Enum.map(Enum.reverse(unfinished) ++ finished, & &1.id)
   end
 
   test "paste_url creates a started draft and enqueues a fetch" do
