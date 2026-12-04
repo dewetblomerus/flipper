@@ -32,6 +32,13 @@ if config_env() != :test do
          Path.join(System.user_home() || "/", "code/flipper/ebay_cookie")
 end
 
+# Test hard-codes fake values in config/test.exs.
+if config_env() != :test do
+  config :flipper, :pushover,
+    token: System.fetch_env!("PUSHOVER_TOKEN"),
+    user: System.fetch_env!("PUSHOVER_USER")
+end
+
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
   config :flipper, FlipperWeb.Endpoint,

@@ -44,6 +44,12 @@ config :flipper,
   # A job inserted at boot would outlive the sandbox.
   import_at_boot: false
 
+# The app's own cookie alert sends to a fake Pushover.
+config :flipper, :pushover,
+  token: "test-token",
+  user: "test-user",
+  req_options: [plug: Flipper.FakePushover, retry: false]
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

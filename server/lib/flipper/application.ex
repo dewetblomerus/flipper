@@ -14,6 +14,7 @@ defmodule Flipper.Application do
       Flipper.Repo,
       {Phoenix.PubSub, name: Flipper.PubSub},
       Flipper.Ebay.Session,
+      {Flipper.Ebay.CookieAlert, Application.fetch_env!(:flipper, :pushover)},
       {Oban, Application.fetch_env!(:flipper, Oban)},
       # Imports the drafts list at boot, which also rejects a stale cookie.
       {Task, &queue_boot_import/0},
