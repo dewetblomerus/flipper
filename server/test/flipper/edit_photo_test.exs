@@ -89,6 +89,42 @@ defmodule Flipper.EditPhotoTest do
     assert Repo.get!(Photo, second.id).edited_path == nil
   end
 
+  test "rotate edit turns the first edit and keeps its box and state" do
+    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
+    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    [first, _second] = Drafts.get_draft!(draft.id).photos
+
+    assert {:error, :invalid_transition} = Drafts.rotate_edit(draft, 90)
+
+    assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
+    before = Repo.get!(Photo, first.id)
+    assert File.read!(before.edited_path) == "edited"
+
+    assert :ok = Drafts.rotate_edit(draft, 90)
+    assert :ok = Drafts.rotate_edit(draft, 270)
+    assert File.read!(before.edited_path) == "edited+90+270"
+
+    turned = Repo.get!(Photo, first.id)
+    assert DateTime.compare(turned.updated_at, before.updated_at) == :gt
+    assert turned.edited_path == before.edited_path
+
+    assert Map.take(turned, [:subject_left, :subject_top, :subject_width, :subject_height]) ==
+             Map.take(before, [:subject_left, :subject_top, :subject_width, :subject_height])
+
+    assert Drafts.get_draft!(draft.id).state == "photo_edits_drafted"
+  end
+
+  test "an approved edit is not rotated" do
+    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
+    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    [first, _second] = Drafts.get_draft!(draft.id).photos
+    assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
+    {:ok, _photo} = Drafts.choose_edit(Repo.get!(Photo, first.id), true)
+
+    assert {:error, :invalid_transition} = Drafts.rotate_edit(draft, 90)
+    assert File.read!(Repo.get!(Photo, first.id).edited_path) == "edited"
+  end
+
   defp discard_available_jobs do
     Repo.update_all(from(j in Oban.Job, where: j.state == "available"), set: [state: "discarded"])
   end

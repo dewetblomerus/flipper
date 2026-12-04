@@ -16,7 +16,23 @@ defmodule FlipperWeb.DraftLive.Show do
           <.button :if={@draft.photos == []} id="refresh-draft" phx-click="refresh" variant="primary">
             Refresh
           </.button>
-          <.button :if={redo_edit?(@draft)} id="redo-edits" phx-click="redo_edits">
+          <.button
+            :if={editable?(@draft)}
+            id="rotate-left"
+            phx-click="rotate"
+            phx-value-degrees="270"
+          >
+            <.icon name="hero-arrow-uturn-left" /> Rotate left
+          </.button>
+          <.button
+            :if={editable?(@draft)}
+            id="rotate-right"
+            phx-click="rotate"
+            phx-value-degrees="90"
+          >
+            <.icon name="hero-arrow-uturn-right" /> Rotate right
+          </.button>
+          <.button :if={editable?(@draft)} id="redo-edits" phx-click="redo_edits">
             Redo edit
           </.button>
           <.button navigate={~p"/drafts"}>
@@ -84,7 +100,7 @@ defmodule FlipperWeb.DraftLive.Show do
             ]}
           >
             <img
-              src={~p"/photos/#{photo}/edited"}
+              src={~p"/photos/#{photo}/edited?v=#{DateTime.to_unix(photo.updated_at, :microsecond)}"}
               alt={"Edited #{photo.position}"}
               class="aspect-square w-full rounded-lg bg-base-200 object-contain"
             />
@@ -171,6 +187,14 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
+  def handle_event("rotate", %{"degrees" => degrees}, socket) when degrees in ["90", "270"] do
+    case Drafts.rotate_edit(socket.assigns.draft, String.to_integer(degrees)) do
+      :ok -> {:noreply, reload(socket)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not rotate the edit.")}
+    end
+  end
+
+  @impl true
   def handle_event("retry_ebay", _params, socket) do
     case Drafts.retry_ebay(socket.assigns.draft) do
       {:ok, _draft} ->
@@ -195,11 +219,11 @@ defmodule FlipperWeb.DraftLive.Show do
     end
   end
 
-  defp redo_edit?(%{photos: [first | _]} = draft) do
+  defp editable?(%{photos: [first | _]} = draft) do
     is_binary(first.edited_path) and not approved?(draft)
   end
 
-  defp redo_edit?(_draft), do: false
+  defp editable?(_draft), do: false
 
   defp approved?(draft), do: draft.state in @photo_locked
 

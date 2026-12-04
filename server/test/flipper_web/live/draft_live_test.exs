@@ -186,6 +186,23 @@ defmodule FlipperWeb.DraftLiveTest do
       assert [_] = all_enqueued(worker: EditPhoto, args: %{photo_id: photo.id})
     end
 
+    test "rotating refreshes the edit's image and stays open for a pick", %{conn: conn} do
+      {view, draft, photo} = edited_view(conn, "22")
+      assert has_element?(view, "#rotate-left", "Rotate left")
+      assert has_element?(view, "#rotate-right", "Rotate right")
+      before = edited_src(view, photo)
+
+      view |> element("#rotate-right") |> render_click()
+      right = edited_src(view, photo)
+      refute right == before
+
+      view |> element("#rotate-left") |> render_click()
+      refute edited_src(view, photo) == right
+
+      assert Drafts.get_draft!(draft.id).state == "photo_edits_drafted"
+      refute has_element?(view, "#photo-#{photo.id}-edited[disabled]")
+    end
+
     test "lists the fields to remove below the photo", %{conn: conn} do
       {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
       {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
@@ -210,6 +227,8 @@ defmodule FlipperWeb.DraftLiveTest do
       assert has_element?(view, "#photo-#{photo.id}-edited[aria-pressed='true'][disabled]")
       assert has_element?(view, "#photo-#{photo.id}-original[disabled]")
       refute has_element?(view, "#redo-edits")
+      refute has_element?(view, "#rotate-left")
+      refute has_element?(view, "#rotate-right")
       assert has_element?(view, "#ebay-status", "Updating the eBay draft")
       assert has_element?(view, "#field-removals", "Color: Black")
       refute has_element?(view, "#field-removals", "Picking a photo")
@@ -292,6 +311,11 @@ defmodule FlipperWeb.DraftLiveTest do
     photo = hd(Drafts.get_draft!(draft.id).photos)
     assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
     {view, draft, photo}
+  end
+
+  defp edited_src(view, photo) do
+    [src] = Regex.run(~r{/photos/#{photo.id}/edited\?v=\d+}, render(view))
+    src
   end
 
   defp insert_photo(draft, position) do

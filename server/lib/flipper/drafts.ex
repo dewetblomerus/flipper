@@ -172,6 +172,30 @@ defmodule Flipper.Drafts do
     end
   end
 
+  @doc """
+  Turns the first photo's edit a quarter turn clockwise, 90, 180 or 270 degrees, while the pick is open.
+  """
+  def rotate_edit(%Draft{id: id}, degrees) when degrees in [90, 180, 270] do
+    result =
+      Repo.transaction(fn ->
+        with %Draft{state: "photo_edits_drafted"} <- lock_draft(id),
+             %Photo{edited_path: edited} = photo when is_binary(edited) <- first_photo(id),
+             {:ok, file, _type} <- found(photo_file(photo, :edited)),
+             :ok <- editor().rotate(file, degrees),
+             {:ok, _photo} <- Repo.update(Ecto.Changeset.change(photo), force: true) do
+          :ok
+        else
+          {:error, reason} -> Repo.rollback(reason)
+          _ -> Repo.rollback(:invalid_transition)
+        end
+      end)
+
+    with {:ok, :ok} <- result do
+      broadcast_changed(id)
+      :ok
+    end
+  end
+
   def choose_edit(%Photo{edited_path: nil}, _use_edited), do: {:error, :not_edited}
 
   def choose_edit(%Photo{} = photo, use_edited) when is_boolean(use_edited) do

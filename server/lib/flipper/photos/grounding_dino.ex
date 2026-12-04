@@ -17,6 +17,17 @@ defmodule Flipper.Photos.GroundingDino do
     end
   end
 
+  @impl true
+  def rotate(path, degrees) when is_binary(path) and degrees in [90, 180, 270] do
+    python = Application.fetch_env!(:flipper, :photo_edit_python)
+    script = Application.app_dir(:flipper, "priv/photo_rotate.py")
+
+    case System.cmd(python, [script, path, to_string(degrees)], stderr_to_stdout: true) do
+      {_out, 0} -> :ok
+      {out, status} -> {:error, "photo rotate exited #{status}: #{String.trim(out)}"}
+    end
+  end
+
   defp decode_box(out) do
     json = out |> String.split("\n", trim: true) |> List.last()
 

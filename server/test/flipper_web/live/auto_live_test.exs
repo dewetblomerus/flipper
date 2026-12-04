@@ -89,6 +89,19 @@ defmodule FlipperWeb.AutoLiveTest do
     refute shown?(view, first)
   end
 
+  test "rotate keeps the shown draft", %{conn: conn} do
+    first = fetched_draft(601)
+    second = fetched_draft(602)
+    edit(first)
+    edit(second)
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    view |> child(first) |> element("#rotate-right") |> render_click()
+
+    assert shown?(view, first)
+    refute shown?(view, second)
+  end
+
   defp fetched_draft(ebay_draft_id) do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=#{ebay_draft_id}")
     :ok = perform_job(FetchDraft, %{draft_id: draft.id})
