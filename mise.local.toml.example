@@ -1,0 +1,6 @@
+# Copy to mise.local.toml (gitignored) and fill in.
+[env]
+# The Pushover application's API token.
+PUSHOVER_TOKEN = ""
+# Your Pushover user key.
+PUSHOVER_USER = ""

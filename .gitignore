@@ -44,3 +44,6 @@ server/priv/__pycache__/
 # Saved eBay session cookie.
 /ebay_cookie*
 server/ebay_cookie
+
+# Local secrets, such as PUSHOVER_TOKEN and PUSHOVER_USER.
+mise.local.toml

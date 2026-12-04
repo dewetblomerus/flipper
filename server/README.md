@@ -2,6 +2,7 @@
 
 To start your Phoenix server:
 
+* In the repo root, run `cp mise.local.toml.example mise.local.toml`, fill in the Pushover token and user key, and run `mise trust`. Every worktree needs its own copy. `mix setup` and the server fail without it.
 * Run `mix setup` to install and setup dependencies
 * Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
 
