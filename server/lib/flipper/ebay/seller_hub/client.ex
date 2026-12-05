@@ -226,10 +226,17 @@ defmodule Flipper.Ebay.SellerHub.Client do
       )
 
     case send_request(cookie, req_opts) do
-      {:ok, %{status: 200, body: body}} when is_binary(body) -> uploaded_url(body)
-      {:ok, %{status: status}} -> {:error, "eBay photo upload returned #{status}"}
-      {:error, {:refused, reason}} -> {:error, reason}
-      {:error, _reason} -> {:error, "eBay photo upload failed"}
+      {:ok, %{status: 200, body: body}} when is_binary(body) ->
+        uploaded_url(body)
+
+      {:ok, %{status: status} = response} ->
+        {:error, detailed("eBay photo upload returned #{status}", response)}
+
+      {:error, {:refused, reason}} ->
+        {:error, reason}
+
+      {:error, {:network, cause}} ->
+        {:error, "eBay photo upload failed: #{cause}"}
     end
   end
 
@@ -333,10 +340,17 @@ defmodule Flipper.Ebay.SellerHub.Client do
       )
 
     case send_request(cookie, req_opts) do
-      {:ok, %{status: status}} when status in [200, 204] -> :ok
-      {:ok, %{status: status}} -> {:error, "eBay draft save returned #{status}"}
-      {:error, {:refused, reason}} -> {:error, reason}
-      {:error, _reason} -> {:error, "eBay draft save failed"}
+      {:ok, %{status: status}} when status in [200, 204] ->
+        :ok
+
+      {:ok, %{status: status} = response} ->
+        {:error, detailed("eBay draft save returned #{status}", response)}
+
+      {:error, {:refused, reason}} ->
+        {:error, reason}
+
+      {:error, {:network, cause}} ->
+        {:error, "eBay draft save failed: #{cause}"}
     end
   end
 
@@ -383,33 +397,30 @@ defmodule Flipper.Ebay.SellerHub.Client do
 
   defp fetch_page(url, cookie, opts, hops) do
     case get(url, cookie, opts) do
-      {:ok, %{status: status, headers: headers}} when status in @redirect_statuses ->
-        follow(url, header(headers, "location"), cookie, opts, hops, status)
+      {:ok, %{status: status, headers: headers} = response} when status in @redirect_statuses ->
+        follow(url, header(headers, "location"), cookie, opts, hops, response)
 
       {:ok, %{status: 200, body: body}} when is_binary(body) ->
         {:ok, body}
 
-      {:ok, %{status: status}} ->
-        {:error, "eBay returned #{status}"}
+      {:ok, %{status: status} = response} ->
+        {:error, detailed("eBay returned #{status}", response)}
 
       {:error, {:refused, reason}} ->
         {:error, reason}
 
-      {:error, reason} ->
-        {:error, "eBay request failed: #{describe(reason)}"}
+      {:error, {:network, cause}} ->
+        {:error, "eBay request failed: #{cause}"}
     end
   end
 
-  defp describe(%{__exception__: true} = exception), do: Exception.message(exception)
-  defp describe(reason), do: inspect(reason)
-
-  defp follow(current, location, cookie, opts, hops, status) do
+  defp follow(current, location, cookie, opts, hops, response) do
     next = next_url(current, location)
 
     if ebay_page?(next) do
       fetch_page(next, cookie, opts, hops - 1)
     else
-      {:error, redirect_error(status, next)}
+      {:error, detailed(redirect_error(response.status, next), response)}
     end
   end
 
@@ -443,17 +454,83 @@ defmodule Flipper.Ebay.SellerHub.Client do
   # Every request that carries the cookie goes through here.
   defp send_request(cookie, req_opts) do
     with :ok <- allowed(cookie),
-         {:ok, response} <- Req.request(req_opts) do
+         {:ok, response} <- timed_request(req_opts) do
       case refusal(req_opts[:url], response) do
         nil ->
           {:ok, response}
 
         reason ->
           Session.reject(cookie, response.status, reason)
-          {:error, {:refused, reason}}
+          {:error, {:refused, detailed(reason, response)}}
       end
     end
   end
+
+  # Every response and network failure says how long it took, whether it reused a connection,
+  # and how old the cookie is, to show whether failures follow a cookie's age. The saved
+  # rejection keeps the plain reason.
+  defp timed_request(req_opts) do
+    started = System.monotonic_time(:millisecond)
+    handler = watch_reuse(req_opts[:url])
+
+    result =
+      try do
+        Req.request(req_opts)
+      after
+        :telemetry.detach(handler)
+      end
+
+    elapsed = System.monotonic_time(:millisecond) - started
+    details = Enum.join(["#{elapsed}ms", connection_text(handler), cookie_text()], ", ")
+
+    case result do
+      {:ok, response} -> {:ok, Req.Response.put_private(response, :details, details)}
+      {:error, reason} -> {:error, {:network, "#{describe(reason)} (#{details})"}}
+    end
+  end
+
+  defp detailed(message, %Req.Response{} = response) do
+    "#{message} (#{Req.Response.get_private(response, :details)})"
+  end
+
+  defp watch_reuse(url) do
+    handler = {__MODULE__, make_ref()}
+    config = %{caller: self(), host: URI.parse(url).host, handler: handler}
+    :ok = :telemetry.attach(handler, [:finch, :reused_connection], &__MODULE__.reused/4, config)
+    handler
+  end
+
+  @doc false
+  def reused(_event, _measurements, %{host: host}, %{caller: caller, host: host} = config)
+      when caller == self() do
+    send(caller, {config.handler, :reused})
+  end
+
+  def reused(_event, _measurements, _metadata, _config), do: :ok
+
+  # Also empties the mailbox of the reuse message.
+  defp connection_text(handler) do
+    receive do
+      {^handler, :reused} -> "reused connection"
+    after
+      0 -> "new connection"
+    end
+  end
+
+  defp cookie_text do
+    case Session.age() do
+      nil -> "cookie not from a file"
+      seconds -> "cookie saved #{age_text(seconds)} ago"
+    end
+  end
+
+  defp age_text(seconds) when seconds < 60, do: "#{seconds}s"
+  defp age_text(seconds) when seconds < 3_600, do: "#{div(seconds, 60)}m"
+  defp age_text(seconds) when seconds < 86_400, do: "#{div(seconds, 3_600)}h"
+  defp age_text(seconds), do: "#{div(seconds, 86_400)}d"
+
+  defp describe(%{__exception__: true} = exception), do: Exception.message(exception)
+  defp describe(reason), do: inspect(reason)
 
   defp allowed(cookie) do
     case Session.rejection(cookie) do

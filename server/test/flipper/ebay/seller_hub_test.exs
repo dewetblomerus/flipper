@@ -122,7 +122,7 @@ defmodule Flipper.Ebay.SellerHubTest do
         |> Plug.Conn.send_resp(307, "")
       end)
 
-    assert {:error, "eBay session is not signed in"} =
+    assert {:error, "eBay session is not signed in (" <> _details} =
              Client.fetch("1", cookie: "session", plug: stub)
   end
 
@@ -138,7 +138,7 @@ defmodule Flipper.Ebay.SellerHubTest do
         |> Plug.Conn.send_resp(307, "")
       end)
 
-    assert {:error, "eBay asked for a browser check"} =
+    assert {:error, "eBay asked for a browser check (" <> _details} =
              Client.fetch("1", cookie: "session", plug: stub)
 
     assert_received :hit
@@ -153,7 +153,7 @@ defmodule Flipper.Ebay.SellerHubTest do
         |> Plug.Conn.send_resp(307, "")
       end)
 
-    assert {:error, "eBay returned 307 to example.com"} =
+    assert {:error, "eBay returned 307 to example.com (" <> _details} =
              Client.fetch("1", cookie: "session", plug: stub)
   end
 

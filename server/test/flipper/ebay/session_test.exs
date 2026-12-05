@@ -139,7 +139,7 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     redirect_ebay_to("https://signin.ebay.com/ws/eBayISAPI.dll?SignIn")
 
-    assert {:error, "eBay session is not signed in"} =
+    assert {:error, "eBay session is not signed in (" <> _details} =
              Client.fetch("1", plug: {Req.Test, __MODULE__})
 
     assert %{status: 307, error: "eBay session is not signed in"} = Session.rejection()
@@ -149,7 +149,7 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     redirect_ebay_to("https://www.ebay.com/splashui/challenge?ap=1")
 
-    assert {:error, "eBay asked for a browser check"} =
+    assert {:error, "eBay asked for a browser check (" <> _details} =
              Client.fetch("1", plug: {Req.Test, __MODULE__})
 
     assert Session.status() == :rejected
@@ -159,7 +159,7 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     answer_with(200, "Pardon Our Interruption")
 
-    assert {:error, "eBay asked for a browser check"} =
+    assert {:error, "eBay asked for a browser check (" <> _details} =
              Client.fetch("1", plug: {Req.Test, __MODULE__})
 
     assert Session.status() == :rejected
@@ -179,7 +179,9 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     answer_with(500, "")
 
-    assert {:error, "eBay returned 500"} = Client.fetch("1", plug: {Req.Test, __MODULE__})
+    assert {:error, "eBay returned 500 (" <> _details} =
+             Client.fetch("1", plug: {Req.Test, __MODULE__})
+
     assert Session.status() == :ok
   end
 
@@ -187,17 +189,33 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
 
-    assert {:error, "eBay request failed: timeout"} =
+    assert {:error, "eBay request failed: timeout (" <> details} =
              Client.fetch("1", plug: {Req.Test, __MODULE__})
 
+    assert details =~ ~r/\A\d+ms, new connection, cookie saved \d+s ago\)\z/
     assert Session.status() == :ok
+  end
+
+  test "a network failure says when it reused a connection" do
+    assert :ok = Session.set("secret-value")
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      :telemetry.execute([:finch, :reused_connection], %{}, %{host: "www.ebay.com"})
+      Req.Test.transport_error(conn, :closed)
+    end)
+
+    assert {:error, "eBay request failed: socket closed (" <> details} =
+             Client.fetch("1", plug: {Req.Test, __MODULE__})
+
+    assert details =~ ", reused connection, "
+    refute_received {{Flipper.Ebay.SellerHub.Client, _ref}, :reused}
   end
 
   test "listing drafts rejects a signed out cookie" do
     assert :ok = Session.set("secret-value")
     redirect_ebay_to("https://signin.ebay.com/ws/eBayISAPI.dll?SignIn")
 
-    assert {:error, "eBay session is not signed in"} =
+    assert {:error, "eBay session is not signed in (" <> _details} =
              Client.drafts(plug: {Req.Test, __MODULE__})
 
     assert Session.status() == :rejected
@@ -223,17 +241,40 @@ defmodule Flipper.Ebay.SessionTest do
     assert :ok = Session.set("secret-value")
     answer_writes_with(403)
 
-    assert {:error, "eBay returned 403"} =
+    assert {:error, "eBay returned 403 (" <> _details} =
              Client.upload_photo("1", __ENV__.file, "image/png", plug: {Req.Test, __MODULE__})
 
     assert %{status: 403} = Session.rejection()
+  end
+
+  test "a network failure on a write names its cause" do
+    assert :ok = Session.set("secret-value")
+    answer_writes_with_network_failure()
+
+    assert {:error, "eBay photo upload failed: timeout (" <> _details} =
+             Client.upload_photo("1", __ENV__.file, "image/png", plug: {Req.Test, __MODULE__})
+
+    assert {:error, "eBay draft save failed: timeout (" <> _details} =
+             Client.update_draft("1", @removal, plug: {Req.Test, __MODULE__})
+
+    assert Session.status() == :ok
+  end
+
+  test "a failed write says how long it took and how old the cookie is" do
+    assert :ok = Session.set("secret-value")
+    answer_writes_with(500)
+
+    assert {:error, "eBay draft save returned 500 (" <> details} =
+             Client.update_draft("1", @removal, plug: {Req.Test, __MODULE__})
+
+    assert details =~ ~r/\A\d+ms, new connection, cookie saved \d+s ago\)\z/
   end
 
   test "a refused save rejects the cookie and skips the read-back" do
     assert :ok = Session.set("secret-value")
     answer_writes_with(401)
 
-    assert {:error, "eBay returned 401"} =
+    assert {:error, "eBay returned 401 (" <> _details} =
              Client.update_draft("1", @removal, plug: {Req.Test, __MODULE__})
 
     assert_received {:requested, "GET"}
@@ -289,6 +330,15 @@ defmodule Flipper.Ebay.SessionTest do
       case conn.method do
         "GET" -> Plug.Conn.send_resp(conn, 200, @listing_page)
         _write -> Plug.Conn.send_resp(conn, status, "")
+      end
+    end)
+  end
+
+  defp answer_writes_with_network_failure do
+    Req.Test.stub(__MODULE__, fn conn ->
+      case conn.method do
+        "GET" -> Plug.Conn.send_resp(conn, 200, @listing_page)
+        _write -> Req.Test.transport_error(conn, :timeout)
       end
     end)
   end

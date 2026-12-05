@@ -22,6 +22,16 @@ defmodule Flipper.Ebay.Session do
   def status, do: status(cookie())
 
   @doc """
+  Seconds since the cookie was saved, or nil when it does not come from the file.
+  """
+  def age do
+    case File.stat(path(), time: :posix) do
+      {:ok, %{mtime: saved}} -> max(System.os_time(:second) - saved, 0)
+      {:error, _reason} -> nil
+    end
+  end
+
+  @doc """
   Returns `%{status: status, error: reason}` while eBay rejects the cookie, or nil. A
   rejection holding only the cookie's digest has a nil status.
   """
