@@ -183,6 +183,16 @@ defmodule Flipper.Ebay.SessionTest do
     assert Session.status() == :ok
   end
 
+  test "a network failure names its cause and keeps the cookie" do
+    assert :ok = Session.set("secret-value")
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+
+    assert {:error, "eBay request failed: timeout"} =
+             Client.fetch("1", plug: {Req.Test, __MODULE__})
+
+    assert Session.status() == :ok
+  end
+
   test "listing drafts rejects a signed out cookie" do
     assert :ok = Session.set("secret-value")
     redirect_ebay_to("https://signin.ebay.com/ws/eBayISAPI.dll?SignIn")

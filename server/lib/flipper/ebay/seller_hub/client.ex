@@ -395,10 +395,13 @@ defmodule Flipper.Ebay.SellerHub.Client do
       {:error, {:refused, reason}} ->
         {:error, reason}
 
-      {:error, _reason} ->
-        {:error, "eBay request failed"}
+      {:error, reason} ->
+        {:error, "eBay request failed: #{describe(reason)}"}
     end
   end
+
+  defp describe(%{__exception__: true} = exception), do: Exception.message(exception)
+  defp describe(reason), do: inspect(reason)
 
   defp follow(current, location, cookie, opts, hops, status) do
     next = next_url(current, location)
