@@ -58,7 +58,7 @@ defmodule FlipperWeb.Layouts do
       </div>
     </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
+    <main class="px-4 pt-4 pb-20 sm:px-6 lg:px-8">
       <div class={["mx-auto space-y-4", @width]}>
         {render_slot(@inner_block)}
       </div>

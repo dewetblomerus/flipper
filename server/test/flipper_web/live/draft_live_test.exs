@@ -62,9 +62,8 @@ defmodule FlipperWeb.DraftLiveTest do
         |> render_submit()
 
       assert {:error, {:live_redirect, %{to: path}}} = submit
-      assert {:ok, show_live, html} = follow_redirect(submit, conn, path)
-      assert html =~ "5345502780022"
-      assert html =~ "started"
+      assert {:ok, show_live, _html} = follow_redirect(submit, conn, path)
+      assert has_element?(show_live, "h1", "Draft")
 
       assert {:ok, index_live, _html} =
                show_live
@@ -78,24 +77,22 @@ defmodule FlipperWeb.DraftLiveTest do
                |> render_click()
                |> follow_redirect(conn, ~p"/drafts/new")
 
-      assert {:ok, _show_live, html} =
+      assert {:ok, show_live, _html} =
                form_live
                |> form("#draft-form", draft: %{url: @url})
                |> render_submit()
                |> follow_redirect(conn, path)
 
-      assert html =~ "5345502780022"
+      assert has_element?(show_live, "h1", "Draft")
     end
   end
 
   describe "Show" do
     test "displays draft", %{conn: conn} do
       {:ok, draft} = Drafts.paste_url(@url)
-      {:ok, _show_live, html} = live(conn, ~p"/drafts/#{draft}")
+      {:ok, view, html} = live(conn, ~p"/drafts/#{draft}")
 
-      assert html =~ "Draft #{draft.id}"
-      assert html =~ draft.ebay_draft_id
-      assert html =~ "started"
+      assert has_element?(view, "h1", "Draft #{draft.id}")
       assert html =~ "max-w-5xl"
       refute html =~ "max-w-2xl"
       refute html =~ "max-w-4xl"
@@ -143,7 +140,6 @@ defmodule FlipperWeb.DraftLiveTest do
 
       assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
       html = render(view)
-      assert html =~ "photo_edits_drafted"
       assert html =~ "/photos/#{first.id}/edited"
       refute has_element?(view, "#photo-#{second.id}")
     end
@@ -155,8 +151,9 @@ defmodule FlipperWeb.DraftLiveTest do
       assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
 
       html = render(view)
-      assert html =~ "Vintage lamp"
-      assert html =~ "photos_taken"
+      assert has_element?(view, "h1", "Vintage lamp")
+      refute html =~ "photos_taken"
+      refute html =~ draft.ebay_draft_id
       assert html =~ "/photos/"
       assert html =~ "Editing"
       refute html =~ "Refresh"
@@ -172,7 +169,6 @@ defmodule FlipperWeb.DraftLiveTest do
 
       assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
       html = render(view)
-      assert html =~ "photo_edits_drafted"
       assert html =~ "/photos/#{photo.id}/edited"
       refute html =~ "Editing"
 
@@ -182,7 +178,6 @@ defmodule FlipperWeb.DraftLiveTest do
 
       html = view |> element("#redo-edits", "Redo edit") |> render_click()
       assert html =~ "Editing"
-      assert html =~ "photos_taken"
       assert [_] = all_enqueued(worker: EditPhoto, args: %{photo_id: photo.id})
     end
 

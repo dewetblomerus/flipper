@@ -11,7 +11,7 @@ defmodule FlipperWeb.DraftLive.Show do
     ~H"""
     <Layouts.app flash={@flash} width="max-w-5xl">
       <.header>
-        Draft {@draft.id}
+        {heading(@draft)}
         <:actions>
           <.button :if={@draft.photos == []} id="refresh-draft" phx-click="refresh" variant="primary">
             Refresh
@@ -40,13 +40,6 @@ defmodule FlipperWeb.DraftLive.Show do
           </.button>
         </:actions>
       </.header>
-
-      <.list>
-        <:item title="Ebay draft">{@draft.ebay_draft_id}</:item>
-        <:item title="Title">{@draft.title}</:item>
-        <:item title="Custom label (SKU)">{@draft.sku}</:item>
-        <:item title="State">{@draft.state}</:item>
-      </.list>
 
       <p :if={@refreshing or (@draft.state == "started" and is_nil(@draft.fetch_error))}>
         Fetching title and photos.
@@ -226,6 +219,9 @@ defmodule FlipperWeb.DraftLive.Show do
   defp editable?(_draft), do: false
 
   defp approved?(draft), do: draft.state in @photo_locked
+
+  defp heading(%{title: title}) when title not in [nil, ""], do: title
+  defp heading(draft), do: "Draft #{draft.id}"
 
   defp removals_title(%{state: "finished"}), do: "Removed fields"
   defp removals_title(_draft), do: "Fields to remove"
