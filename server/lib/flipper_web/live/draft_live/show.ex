@@ -18,6 +18,26 @@ defmodule FlipperWeb.DraftLive.Show do
           </.button>
           <.button
             :if={editable?(@draft)}
+            id="brightness-down"
+            phx-click="brighten"
+            phx-value-direction="-1"
+            aria-label="Decrease brightness"
+            disabled={brightness(@draft) <= Drafts.brightness_range().first}
+          >
+            <.icon name="hero-minus" /> Brightness
+          </.button>
+          <.button
+            :if={editable?(@draft)}
+            id="brightness-up"
+            phx-click="brighten"
+            phx-value-direction="1"
+            aria-label="Increase brightness"
+            disabled={brightness(@draft) >= Drafts.brightness_range().last}
+          >
+            <.icon name="hero-plus" /> Brightness
+          </.button>
+          <.button
+            :if={editable?(@draft)}
             id="rotate-left"
             phx-click="rotate"
             phx-value-degrees="270"
@@ -180,6 +200,15 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
+  def handle_event("brighten", %{"direction" => direction}, socket)
+      when direction in ["-1", "1"] do
+    case Drafts.brighten_edit(socket.assigns.draft, String.to_integer(direction)) do
+      :ok -> {:noreply, reload(socket)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not change brightness.")}
+    end
+  end
+
+  @impl true
   def handle_event("rotate", %{"degrees" => degrees}, socket) when degrees in ["90", "270"] do
     case Drafts.rotate_edit(socket.assigns.draft, String.to_integer(degrees)) do
       :ok -> {:noreply, reload(socket)}
@@ -217,6 +246,8 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   defp editable?(_draft), do: false
+
+  defp brightness(%{photos: [first | _]}), do: first.brightness_percent
 
   defp approved?(draft), do: draft.state in @photo_locked
 

@@ -28,6 +28,9 @@ defmodule Flipper.Drafts do
   @ended ["completed", "cancelled", "discarded"]
   @lost_write "The eBay job ended before it finished."
 
+  @brightness_range 50..200
+  @brightness_step 10
+
   @doc """
   Subscribes to every draft's messages.
   """
@@ -175,25 +178,23 @@ defmodule Flipper.Drafts do
   @doc """
   Turns the first photo's edit a quarter turn clockwise, 90, 180 or 270 degrees, while the pick is open.
   """
-  def rotate_edit(%Draft{id: id}, degrees) when degrees in [90, 180, 270] do
-    result =
-      Repo.transaction(fn ->
-        with %Draft{state: "photo_edits_drafted"} <- lock_draft(id),
-             %Photo{edited_path: edited} = photo when is_binary(edited) <- first_photo(id),
-             {:ok, file, _type} <- found(photo_file(photo, :edited)),
-             :ok <- editor().rotate(file, degrees),
-             {:ok, _photo} <- Repo.update(Ecto.Changeset.change(photo), force: true) do
-          :ok
-        else
-          {:error, reason} -> Repo.rollback(reason)
-          _ -> Repo.rollback(:invalid_transition)
-        end
-      end)
+  def rotate_edit(%Draft{} = draft, degrees) when degrees in [90, 180, 270] do
+    adjust_edit(draft, &[rotation: rem(&1.rotation + degrees, 360)])
+  end
 
-    with {:ok, :ok} <- result do
-      broadcast_changed(id)
-      :ok
-    end
+  @doc """
+  The percentages of the original's brightness an edit can have.
+  """
+  def brightness_range, do: @brightness_range
+
+  @doc """
+  Brightens (1) or darkens (-1) the first photo's edit by one step, while the pick is open.
+  """
+  def brighten_edit(%Draft{} = draft, direction) when direction in [-1, 1] do
+    adjust_edit(draft, fn photo ->
+      percent = photo.brightness_percent + direction * @brightness_step
+      [brightness_percent: percent |> max(@brightness_range.first) |> min(@brightness_range.last)]
+    end)
   end
 
   def choose_edit(%Photo{edited_path: nil}, _use_edited), do: {:error, :not_edited}
@@ -636,25 +637,66 @@ defmodule Flipper.Drafts do
 
   defp write_edit(%Photo{edited_path: path}) when is_binary(path), do: :ok
 
+  # A new edit starts at the default brightness and rotation.
   defp write_edit(%Photo{} = photo) do
     output = Path.join(Path.dirname(photo.original_path), "#{photo.position}-edited.png")
     photo = Repo.preload(photo, :draft)
+    defaults = Map.take(%Photo{}, [:brightness_percent, :rotation])
 
-    with {:ok, box} <- editor().crop(photo.original_path, output, photo.draft.title) do
-      photo
-      |> Photo.edit_changeset(%{
-        edited_path: output,
-        edited_content_type: box.content_type,
-        subject_left: box.left,
-        subject_top: box.top,
-        subject_width: box.width,
-        subject_height: box.height
-      })
-      |> Repo.update()
-      |> case do
+    with {:ok, box} <- editor().subject_box(photo.original_path, photo.draft.title),
+         :ok <- editor().render(photo.original_path, output, Map.merge(box, defaults)) do
+      attrs =
+        Map.merge(defaults, %{
+          edited_path: output,
+          edited_content_type: "image/png",
+          subject_left: box.left,
+          subject_top: box.top,
+          subject_width: box.width,
+          subject_height: box.height
+        })
+
+      case photo |> Photo.edit_changeset(attrs) |> Repo.update() do
         {:ok, _photo} -> :ok
         {:error, reason} -> {:error, reason}
       end
+    end
+  end
+
+  # The row is saved first, so a failed render rolls it back.
+  defp adjust_edit(%Draft{id: id}, changes) do
+    result =
+      Repo.transaction(fn ->
+        with %Draft{state: "photo_edits_drafted"} <- lock_draft(id),
+             %Photo{edited_path: edited} = photo when is_binary(edited) <- first_photo(id),
+             {:ok, photo} <- update_photo(photo, changes.(photo)),
+             :ok <- render_edit(photo) do
+          :ok
+        else
+          {:error, reason} -> Repo.rollback(reason)
+          _ -> Repo.rollback(:invalid_transition)
+        end
+      end)
+
+    with {:ok, :ok} <- result do
+      broadcast_changed(id)
+      :ok
+    end
+  end
+
+  defp render_edit(%Photo{} = photo) do
+    case photo_file(photo, :original) do
+      {:ok, original, _type} ->
+        editor().render(original, photo.edited_path, %{
+          left: photo.subject_left,
+          top: photo.subject_top,
+          width: photo.subject_width,
+          height: photo.subject_height,
+          brightness_percent: photo.brightness_percent,
+          rotation: photo.rotation
+        })
+
+      :error ->
+        {:error, "original photo is missing"}
     end
   end
 

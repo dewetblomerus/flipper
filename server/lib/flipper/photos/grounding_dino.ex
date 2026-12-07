@@ -1,31 +1,36 @@
 defmodule Flipper.Photos.GroundingDino do
   @moduledoc """
-  Finds the product box with local Grounding DINO, then crops and brightens the original.
+  Finds the product box with local Grounding DINO, and renders edits with Pillow.
   """
 
   @behaviour Flipper.Photos.Editor
 
-  @impl true
-  def crop(input, output, title)
-      when is_binary(input) and is_binary(output) and (is_binary(title) or is_nil(title)) do
-    python = Application.fetch_env!(:flipper, :photo_edit_python)
-    script = Application.app_dir(:flipper, "priv/photo_edit.py")
+  @edit_keys [:left, :top, :width, :height, :brightness_percent, :rotation]
 
-    case System.cmd(python, [script, input, output, title || ""], stderr_to_stdout: true) do
+  @impl true
+  def subject_box(input, title)
+      when is_binary(input) and (is_binary(title) or is_nil(title)) do
+    case python("photo_edit.py", [input, title || ""]) do
       {out, 0} -> decode_box(out)
       {out, status} -> {:error, "photo edit exited #{status}: #{String.trim(out)}"}
     end
   end
 
   @impl true
-  def rotate(path, degrees) when is_binary(path) and degrees in [90, 180, 270] do
-    python = Application.fetch_env!(:flipper, :photo_edit_python)
-    script = Application.app_dir(:flipper, "priv/photo_rotate.py")
+  def render(input, output, edit) when is_binary(input) and is_binary(output) do
+    numbers = Enum.map(@edit_keys, &Integer.to_string(Map.fetch!(edit, &1)))
 
-    case System.cmd(python, [script, path, to_string(degrees)], stderr_to_stdout: true) do
+    case python("photo_render.py", [input, output | numbers]) do
       {_out, 0} -> :ok
-      {out, status} -> {:error, "photo rotate exited #{status}: #{String.trim(out)}"}
+      {out, status} -> {:error, "photo render exited #{status}: #{String.trim(out)}"}
     end
+  end
+
+  defp python(script, args) do
+    python = Application.fetch_env!(:flipper, :photo_edit_python)
+    path = Application.app_dir(:flipper, "priv/#{script}")
+
+    System.cmd(python, [path | args], stderr_to_stdout: true)
   end
 
   defp decode_box(out) do
@@ -34,7 +39,7 @@ defmodule Flipper.Photos.GroundingDino do
     case Jason.decode(json || "") do
       {:ok, %{"left" => left, "top" => top, "width" => width, "height" => height}}
       when is_integer(left) and is_integer(top) and is_integer(width) and is_integer(height) ->
-        {:ok, %{left: left, top: top, width: width, height: height, content_type: "image/png"}}
+        {:ok, %{left: left, top: top, width: width, height: height}}
 
       _ ->
         {:error, "photo edit returned #{String.trim(out)}"}

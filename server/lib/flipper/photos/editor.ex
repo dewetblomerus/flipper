@@ -1,11 +1,14 @@
 defmodule Flipper.Photos.Editor do
   @moduledoc """
-  Crops a photo to its subject, brightens it, and reports that box in original pixels.
-  Turns a saved edit a quarter turn clockwise, in place.
+  Finds a photo's subject box, and renders an edit from the original.
+
+  An edit is the box (`left`, `top`, `width`, `height`, in original pixels),
+  `brightness_percent`, and a clockwise `rotation` of 0, 90, 180, or 270.
   """
 
-  @callback crop(input :: String.t(), output :: String.t(), title :: String.t() | nil) ::
+  @callback subject_box(input :: String.t(), title :: String.t() | nil) ::
               {:ok, map()} | {:error, term()}
 
-  @callback rotate(path :: String.t(), degrees :: 90 | 180 | 270) :: :ok | {:error, term()}
+  @callback render(input :: String.t(), output :: String.t(), edit :: map()) ::
+              :ok | {:error, term()}
 end

@@ -8,8 +8,8 @@
 - The crop never cuts the subject or adds pixels.
 - The crop keeps a margin of 5% of the subject's longest side, as far as the photo reaches.
 - The crop is as close to square as those two rules and the photo allow.
-- The edit is 50% brighter than the original.
-- Rotating turns the saved edit in place. The subject box stays in original pixels. Redo edit starts again from the original.
+- A new edit is 10% brighter than the original. Each brightness step is 10 points, from 50% to 200% of the original.
+- Every change renders the edit from the original: crop to the subject box, then brightness, then rotation. No change builds on an earlier edit.
 - Reading and writing a Seller Hub draft use the seller's session. No public eBay API edits a draft; Flipper uses the [private one](ebay/README.md). Every write to eBay stays behind an approval, and each approval is a draft state.
 - The photo pick also approves every drafted field removal.
 - One job saves the photo and the field removals to eBay in one request.

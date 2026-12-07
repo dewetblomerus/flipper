@@ -6,25 +6,21 @@ os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
 
-from PIL import Image, ImageEnhance
+from PIL import Image
 import torch
 from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
 MODEL_ID = "IDEA-Research/grounding-dino-base"
 MARGIN = 0.05
 SCENE_AREA = 0.8
-BRIGHTNESS = 1.2
 
 _processor = None
 _model = None
 
 
 def main() -> None:
-    source = sys.argv[1]
-    dest = sys.argv[2]
-    image = Image.open(source).convert("RGB")
-    left, top, width, height = framing(image, sys.argv[3])
-    save_crop(image.crop((left, top, left + width, top + height)), dest)
+    image = Image.open(sys.argv[1]).convert("RGB")
+    left, top, width, height = framing(image, sys.argv[2])
     json.dump({"left": left, "top": top, "width": width, "height": height}, sys.stdout)
     sys.stdout.write("\n")
 
@@ -137,17 +133,6 @@ def grown(span, side, limit):
     length = min(side, limit)
     origin = start - (length - (end - start)) // 2
     return min(max(origin, 0), limit - length), length
-
-
-def save_crop(cropped, dest) -> None:
-    if cropped.mode == "RGBA":
-        white = Image.new("RGB", cropped.size, (255, 255, 255))
-        white.paste(cropped, mask=cropped.getchannel("A"))
-        cropped = white
-    elif cropped.mode != "RGB":
-        cropped = cropped.convert("RGB")
-
-    ImageEnhance.Brightness(cropped).enhance(BRIGHTNESS).save(dest, "PNG")
 
 
 if __name__ == "__main__":

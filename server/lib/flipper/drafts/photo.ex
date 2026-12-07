@@ -13,6 +13,8 @@ defmodule Flipper.Drafts.Photo do
     field :subject_top, :integer
     field :subject_width, :integer
     field :subject_height, :integer
+    field :brightness_percent, :integer, default: 110
+    field :rotation, :integer, default: 0
     field :use_edited, :boolean
     field :edited_ebay_url, :string
     field :replaced_on_ebay_at, :utc_datetime_usec
@@ -35,7 +37,9 @@ defmodule Flipper.Drafts.Photo do
       :subject_left,
       :subject_top,
       :subject_width,
-      :subject_height
+      :subject_height,
+      :brightness_percent,
+      :rotation
     ])
     |> validate_required([
       :edited_path,

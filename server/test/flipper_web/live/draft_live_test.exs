@@ -198,6 +198,23 @@ defmodule FlipperWeb.DraftLiveTest do
       refute has_element?(view, "#photo-#{photo.id}-edited[disabled]")
     end
 
+    test "brightness refreshes the edit's image and stops at the limits", %{conn: conn} do
+      {view, _draft, photo} = edited_view(conn, "22")
+      before = edited_src(view, photo)
+
+      view |> element("#brightness-up", "Brightness") |> render_click()
+      assert Repo.get!(Photo, photo.id).brightness_percent == 120
+      refute edited_src(view, photo) == before
+
+      for _ <- 1..7, do: view |> element("#brightness-down") |> render_click()
+      assert has_element?(view, "#brightness-down[disabled]")
+      refute has_element?(view, "#brightness-up[disabled]")
+
+      for _ <- 1..15, do: view |> element("#brightness-up") |> render_click()
+      assert has_element?(view, "#brightness-up[disabled]")
+      refute has_element?(view, "#brightness-down[disabled]")
+    end
+
     test "lists the fields to remove below the photo", %{conn: conn} do
       {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
       {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
@@ -222,6 +239,8 @@ defmodule FlipperWeb.DraftLiveTest do
       assert has_element?(view, "#photo-#{photo.id}-edited[aria-pressed='true'][disabled]")
       assert has_element?(view, "#photo-#{photo.id}-original[disabled]")
       refute has_element?(view, "#redo-edits")
+      refute has_element?(view, "#brightness-down")
+      refute has_element?(view, "#brightness-up")
       refute has_element?(view, "#rotate-left")
       refute has_element?(view, "#rotate-right")
       assert has_element?(view, "#ebay-status", "Updating the eBay draft")
@@ -286,7 +305,7 @@ defmodule FlipperWeb.DraftLiveTest do
       conn = get(build_conn(), ~p"/photos/#{photo}/edited")
       assert conn.status == 200
       assert ["image/png" <> _] = get_resp_header(conn, "content-type")
-      assert conn.resp_body == "edited"
+      assert conn.resp_body == "1.jpg 1 2 3 4 110 0"
 
       outside = Path.join(System.tmp_dir!(), "flipper-outside-#{photo.id}.png")
       File.write!(outside, "nope")
