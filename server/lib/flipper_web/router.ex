@@ -2,6 +2,7 @@ defmodule FlipperWeb.Router do
   use FlipperWeb, :router
 
   import Oban.Web.Router
+  import Phoenix.LiveDashboard.Router
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -36,6 +37,7 @@ defmodule FlipperWeb.Router do
     pipe_through :browser
 
     oban_dashboard("/oban", logo_path: "/")
+    live_dashboard "/dashboard", metrics: FlipperWeb.Telemetry
   end
 
   # Other scopes may use custom stacks.
@@ -50,12 +52,10 @@ defmodule FlipperWeb.Router do
     # If your application does not have an admins-only section yet,
     # you can use Plug.BasicAuth to set up some basic authentication
     # as long as you are also using SSL (which you should anyway).
-    import Phoenix.LiveDashboard.Router
 
     scope "/dev" do
       pipe_through :browser
 
-      live_dashboard "/dashboard", metrics: FlipperWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
   end
