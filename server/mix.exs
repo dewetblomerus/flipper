@@ -21,7 +21,7 @@ defmodule Flipper.MixProject do
   def application do
     [
       mod: {Flipper.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools, :os_mon]
     ]
   end
 

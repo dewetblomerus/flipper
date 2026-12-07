@@ -35,7 +35,7 @@ defmodule FlipperWeb.Router do
   scope "/" do
     pipe_through :browser
 
-    oban_dashboard("/oban")
+    oban_dashboard("/oban", logo_path: "/")
   end
 
   # Other scopes may use custom stacks.
