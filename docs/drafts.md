@@ -2,7 +2,7 @@
 
 A person pastes an eBay draft URL. Flipper reads `draft_id` or `draftId` from the query string and creates one draft in `started`. The stored value is `drafts.ebay_draft_id`.
 
-While no eBay cookie is saved, or after eBay rejects it, a popover blocks every page and asks for one, with eBay's reason. Any request answered with a sign-in redirect, a browser check, 401, 403, or 429 rejects it. No server then sends eBay anything, photo downloads included, until a cookie is saved. Saving a cookie enqueues a job for each failed read and eBay update. Those reads are unattended. The popover keeps its field focused for pasting. A normal-priority Pushover notification says the cookie is missing or rejected, once per need. The app does not start without `PUSHOVER_TOKEN` and `PUSHOVER_USER`.
+While no eBay cookie is saved, or after eBay rejects it, a popover blocks every page but `/` and asks for one, with eBay's reason. Picks on `/` still save. Any request answered with a sign-in redirect, a browser check, 401, 403, or 429 rejects it. No server then sends eBay anything, photo downloads included, until a cookie is saved. Saving a cookie enqueues a job for each failed read and eBay update. Those reads are unattended. The popover keeps its field focused for pasting, and Enter saves. The saved notice goes away after 5 seconds. A normal-priority Pushover notification says the cookie is missing or rejected, once per need. The app does not start without `PUSHOVER_TOKEN` and `PUSHOVER_USER`.
 
 The cookie is saved to `~/code/flipper/ebay_cookie`, or `/code/flipper/ebay_cookie` without a home directory. A rejection is saved beside it in `ebay_cookie.rejected`: the cookie's digest, eBay's status, and the reason. A file holding only the digest rejects too. Every worktree's server uses both files and notices a change within a second. The first server to alert creates `ebay_cookie.alerted` beside them, so the others stay quiet. A saved cookie removes it.
 
@@ -40,7 +40,7 @@ Pasting an id that already exists opens that draft.
 
 `/drafts` lists each draft with its first photo, furthest state first, `finished` last, then oldest eBay listing, and updates as drafts change. Refresh Drafts queues an import as a person's read, taking over a waiting unattended one. One import job waits or runs at a time. The page shows Refreshing, then the result. `/drafts/new` pastes a URL. `/drafts/:id` opens one.
 
-`/` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives.
+`/` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives, and Ask De Wet to refresh the cookie while the cookie is missing or rejected.
 
 # To-do
 

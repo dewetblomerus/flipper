@@ -1,12 +1,14 @@
 defmodule FlipperWeb.EbayCookieLive do
   @moduledoc """
-  Covers the page and asks for the eBay cookie while it is missing or rejected.
+  Covers every page but `/` and asks for the eBay cookie while it is missing or rejected.
   """
 
   use FlipperWeb, :live_view
 
   alias Flipper.Drafts
   alias Flipper.Ebay.Session
+
+  @saved_flash_ms :timer.seconds(2)
 
   @impl true
   def render(assigns) do
@@ -30,9 +32,8 @@ defmodule FlipperWeb.EbayCookieLive do
         <.form for={@form} id="ebay-cookie-form" phx-submit="save">
           <.input
             field={@form[:value]}
-            type="textarea"
+            type="text"
             label="eBay cookie"
-            rows="6"
             autocomplete="off"
             autofocus
             spellcheck="false"
@@ -71,7 +72,8 @@ defmodule FlipperWeb.EbayCookieLive do
     {:ok,
      socket
      |> assign_session()
-     |> assign(:form, cookie_form(""))}
+     |> assign(:form, cookie_form(""))
+     |> assign(:flash_timer, nil)}
   end
 
   @impl true
@@ -84,7 +86,7 @@ defmodule FlipperWeb.EbayCookieLive do
          socket
          |> assign_session()
          |> assign(:form, cookie_form(""))
-         |> put_flash(:info, "eBay cookie saved.")}
+         |> flash_saved()}
 
       {:error, "is blank"} ->
         {:noreply, assign(socket, :form, blank_cookie_form(value))}
@@ -97,6 +99,17 @@ defmodule FlipperWeb.EbayCookieLive do
       %{assigns: %{status: :ok}} = socket -> {:noreply, socket}
       socket -> {:noreply, clear_flash(socket)}
     end
+  end
+
+  def handle_info(:expire_saved_flash, socket), do: {:noreply, clear_flash(socket)}
+
+  # A new save restarts the countdown.
+  defp flash_saved(%{assigns: %{flash_timer: timer}} = socket) do
+    if timer, do: Process.cancel_timer(timer)
+
+    socket
+    |> put_flash(:info, "eBay cookie saved.")
+    |> assign(:flash_timer, Process.send_after(self(), :expire_saved_flash, @saved_flash_ms))
   end
 
   defp assign_session(socket) do

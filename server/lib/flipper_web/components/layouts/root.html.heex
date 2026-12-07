@@ -39,6 +39,9 @@
   </head>
   <body>
     {@inner_content}
-    {live_render(@conn, FlipperWeb.EbayCookieLive)}
+    <%!-- Whoever works on `/` can't refresh the cookie. --%>
+    <%= if @conn.request_path != "/" do %>
+      {live_render(@conn, FlipperWeb.EbayCookieLive)}
+    <% end %>
   </body>
 </html>
