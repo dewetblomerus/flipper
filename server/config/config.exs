@@ -30,7 +30,8 @@ config :flipper, Oban,
     ]
   ],
   pruner: [max_age: {7, :days}],
-  lifeline: [rescue_after: {30, :minutes}]
+  # Every worker times out sooner, so an older executing job was cut off by a shutdown.
+  lifeline: [rescue_after: {6, :minutes}]
 
 # Configure the endpoint
 config :flipper, FlipperWeb.Endpoint,

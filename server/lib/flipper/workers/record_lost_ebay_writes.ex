@@ -10,5 +10,8 @@ defmodule Flipper.Workers.RecordLostEbayWrites do
   alias Flipper.Drafts
 
   @impl true
+  def timeout(_job), do: :timer.minutes(5)
+
+  @impl true
   def perform(_job), do: Drafts.record_lost_ebay_writes()
 end

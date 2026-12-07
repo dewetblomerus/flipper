@@ -5,7 +5,8 @@ defmodule Flipper.Workers.EditPhoto do
 
   use Oban.Worker,
     queue: :photos,
-    max_attempts: 3,
+    # Each shutdown mid-edit uses an attempt.
+    max_attempts: 10,
     unique: [
       period: :infinity,
       states: :incomplete,

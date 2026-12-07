@@ -18,6 +18,9 @@ defmodule Flipper.Workers.UpdateEbayDraft do
   alias Flipper.Drafts
 
   @impl true
+  def timeout(_job), do: :timer.minutes(5)
+
+  @impl true
   def perform(%Oban.Job{args: %{"draft_id" => id}, attempt: attempt, max_attempts: max_attempts}) do
     draft = Drafts.get_draft!(id)
 

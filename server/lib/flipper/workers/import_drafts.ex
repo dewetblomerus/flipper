@@ -18,6 +18,9 @@ defmodule Flipper.Workers.ImportDrafts do
   require Logger
 
   @impl true
+  def timeout(_job), do: :timer.minutes(5)
+
+  @impl true
   def perform(_job) do
     result =
       case Session.status() do

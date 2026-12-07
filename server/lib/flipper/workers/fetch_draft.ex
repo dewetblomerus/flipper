@@ -21,6 +21,9 @@ defmodule Flipper.Workers.FetchDraft do
   @unattended EbayPriority.unattended_read()
 
   @impl true
+  def timeout(_job), do: :timer.minutes(5)
+
+  @impl true
   def perform(%Oban.Job{args: %{"draft_id" => id}} = job) do
     draft = Drafts.get_draft!(id)
 
