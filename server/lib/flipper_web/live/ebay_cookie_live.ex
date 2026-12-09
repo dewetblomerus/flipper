@@ -78,10 +78,8 @@ defmodule FlipperWeb.EbayCookieLive do
 
   @impl true
   def handle_event("save", %{"ebay_cookie" => %{"value" => value}}, socket) do
-    case Session.set(value) do
+    case Drafts.save_cookie(value) do
       :ok ->
-        Drafts.retry_failed()
-
         {:noreply,
          socket
          |> assign_session()

@@ -4,3 +4,5 @@
 PUSHOVER_TOKEN = ""
 # Your Pushover user key.
 PUSHOVER_USER = ""
+# The eBay cookie extension's token, also set in extension/config.js.
+EXTENSION_TOKEN = ""

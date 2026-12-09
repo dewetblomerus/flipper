@@ -47,3 +47,4 @@ server/ebay_cookie
 
 # Local secrets, such as PUSHOVER_TOKEN and PUSHOVER_USER.
 mise.local.toml
+/extension/config.js

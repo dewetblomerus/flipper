@@ -40,10 +40,11 @@ defmodule FlipperWeb.Router do
     live_dashboard "/dashboard", metrics: FlipperWeb.Telemetry
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", FlipperWeb do
-  #   pipe_through :api
-  # end
+  scope "/api", FlipperWeb do
+    pipe_through :api
+
+    post "/ebay_cookie", EbayCookieController, :create
+  end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:flipper, :dev_routes) do

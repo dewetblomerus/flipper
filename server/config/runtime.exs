@@ -34,6 +34,9 @@ end
 
 # Test hard-codes fake values in config/test.exs.
 if config_env() != :test do
+  # The browser extension's token. Unset, the server refuses every extension request.
+  config :flipper, :extension_token, System.get_env("EXTENSION_TOKEN")
+
   config :flipper, :pushover,
     token: System.fetch_env!("PUSHOVER_TOKEN"),
     user: System.fetch_env!("PUSHOVER_USER")

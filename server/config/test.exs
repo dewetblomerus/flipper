@@ -42,7 +42,8 @@ config :flipper,
   photo_editor: Flipper.Photos.FakeEditor,
   seller_hub: Flipper.Ebay.FakeSellerHub,
   # A job inserted at boot would outlive the sandbox.
-  import_at_boot: false
+  import_at_boot: false,
+  extension_token: "test-extension-token"
 
 # The app's own cookie alert sends to a fake Pushover.
 config :flipper, :pushover,

@@ -11,6 +11,7 @@ defmodule Flipper.Drafts do
   alias Flipper.Drafts.Snapshot
   alias Flipper.Ebay.SellerHub
   alias Flipper.Ebay.SellerHub.OptionalFields
+  alias Flipper.Ebay.Session
   alias Flipper.Repo
   alias Flipper.Workers.EbayPriority
   alias Flipper.Workers.EditPhoto
@@ -267,6 +268,13 @@ defmodule Flipper.Drafts do
   """
   def record_lost_ebay_writes do
     Enum.each(lost_updates(), &record_ebay_error(&1, @lost_write))
+  end
+
+  @doc """
+  Saves the eBay cookie, then queues each failed eBay job again.
+  """
+  def save_cookie(value) do
+    with :ok <- Session.set(value), do: retry_failed()
   end
 
   @doc """
