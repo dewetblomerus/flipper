@@ -1,13 +1,14 @@
 defmodule FlipperWeb.EbayCookieLive do
   @moduledoc """
-  Covers every page but `/` and asks for the eBay cookie while it is missing or rejected.
+  Covers every page but `/` while the eBay cookie is missing or rejected, and opens the
+  Seller Hub drafts page, where the extension saves a new one.
   """
 
   use FlipperWeb, :live_view
 
-  alias Flipper.Drafts
   alias Flipper.Ebay.Session
 
+  @drafts_url "https://www.ebay.com/sh/lst/drafts"
   @saved_flash_ms :timer.seconds(2)
 
   @impl true
@@ -29,39 +30,19 @@ defmodule FlipperWeb.EbayCookieLive do
         <p :if={@rejection} id="ebay-cookie-reason" class="text-sm text-base-content/70">
           {@rejection.error}
         </p>
-        <.form for={@form} id="ebay-cookie-form" phx-submit="save">
-          <.input
-            field={@form[:value]}
-            type="text"
-            label="eBay cookie"
-            autocomplete="off"
-            autofocus
-            spellcheck="false"
-            data-gramm="false"
-            data-gramm_editor="false"
-            data-enable-grammarly="false"
-            phx-hook=".PasteTarget"
-          />
-          <.button variant="primary" phx-disable-with="Saving...">Save</.button>
-        </.form>
+        <.button
+          id="ebay-cookie-open"
+          href={@drafts_url}
+          target="_blank"
+          rel="noopener"
+          variant="primary"
+          autofocus
+        >
+          Open eBay drafts
+        </.button>
       </.focus_wrap>
     </div>
     <.flash id="ebay-cookie-saved" kind={:info} flash={@flash} />
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".PasteTarget">
-      // Keeps the field focused, so Ctrl+V lands in it without a click.
-      export default {
-        mounted() {
-          this.focus = () => this.el.focus()
-          window.addEventListener("focus", this.focus)
-          // A blur with no next target is a click on something that takes no focus.
-          this.el.addEventListener("blur", event => event.relatedTarget || setTimeout(this.focus))
-          this.focus()
-        },
-        destroyed() {
-          window.removeEventListener("focus", this.focus)
-        },
-      }
-    </script>
     """
   end
 
@@ -72,28 +53,14 @@ defmodule FlipperWeb.EbayCookieLive do
     {:ok,
      socket
      |> assign_session()
-     |> assign(:form, cookie_form(""))
+     |> assign(:drafts_url, @drafts_url)
      |> assign(:flash_timer, nil)}
   end
 
   @impl true
-  def handle_event("save", %{"ebay_cookie" => %{"value" => value}}, socket) do
-    case Drafts.save_cookie(value) do
-      :ok ->
-        {:noreply,
-         socket
-         |> assign_session()
-         |> assign(:form, cookie_form(""))
-         |> flash_saved()}
-
-      {:error, "is blank"} ->
-        {:noreply, assign(socket, :form, blank_cookie_form(value))}
-    end
-  end
-
-  @impl true
-  def handle_info(:ebay_session_changed, socket) do
+  def handle_info(:ebay_session_changed, %{assigns: %{status: before}} = socket) do
     case assign_session(socket) do
+      %{assigns: %{status: :ok}} = socket when before != :ok -> {:noreply, flash_saved(socket)}
       %{assigns: %{status: :ok}} = socket -> {:noreply, socket}
       socket -> {:noreply, clear_flash(socket)}
     end
@@ -118,18 +85,4 @@ defmodule FlipperWeb.EbayCookieLive do
 
   defp title(:missing), do: "Add your eBay cookie"
   defp title(:rejected), do: "eBay rejected the cookie"
-
-  defp cookie_form(value) do
-    to_form(%{"value" => value}, as: :ebay_cookie)
-  end
-
-  defp blank_cookie_form(value) do
-    changeset =
-      {%{}, %{value: :string}}
-      |> Ecto.Changeset.cast(%{"value" => value}, [:value])
-      |> Ecto.Changeset.add_error(:value, "is blank")
-      |> Map.put(:action, :insert)
-
-    to_form(changeset, as: :ebay_cookie)
-  end
 end

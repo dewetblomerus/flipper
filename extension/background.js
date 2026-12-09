@@ -9,7 +9,7 @@ chrome.webRequest.onSendHeaders.addListener(
     fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ cookie }),
+      body: JSON.stringify({ ebay_cookie: cookie }),
     })
       .then(response => response.ok || console.warn(`Flipper answered ${response.status}`))
       .catch(error => console.warn("Flipper is unreachable", error))

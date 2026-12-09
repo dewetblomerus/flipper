@@ -2,12 +2,10 @@ defmodule FlipperWeb.EbayCookieLiveTest do
   use FlipperWeb.ConnCase, async: false
   use Oban.Testing, repo: Flipper.Repo
 
-  import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
 
   alias Flipper.Drafts
   alias Flipper.Ebay.Session
-  alias Flipper.Repo
   alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.UpdateEbayDraft
@@ -37,12 +35,14 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     %{path: path}
   end
 
-  test "the field takes focus", %{conn: conn} do
+  test "opens the drafts page in a new tab", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
+
+    assert has_element?(view, "#ebay-cookie-popover", "Add your eBay cookie")
 
     assert has_element?(
              view,
-             ~s(input[type="text"][autofocus][phx-hook="FlipperWeb.EbayCookieLive.PasteTarget"])
+             ~s(a#ebay-cookie-open[href="https://www.ebay.com/sh/lst/drafts"][target="_blank"][autofocus])
            )
   end
 
@@ -55,49 +55,20 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     refute has_element?(view, "#ebay-cookie-popover")
   end
 
-  test "asks for a missing cookie and closes once it is saved", %{conn: conn} do
+  test "says the cookie is saved, then the notice expires", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-    assert has_element?(view, "#ebay-cookie-popover", "Add your eBay cookie")
 
-    save_cookie(view, "   ")
-    assert has_element?(view, "#ebay-cookie-form", "is blank")
-    assert is_nil(Session.cookie())
-
-    html = save_cookie(view, "cookie: secret-value")
-    refute has_element?(view, "#ebay-cookie-popover")
+    :ok = Session.set("secret-value")
     assert has_element?(view, "#ebay-cookie-saved", "eBay cookie saved.")
-    refute html =~ "secret-value"
-    assert Session.cookie() == "secret-value"
-  end
-
-  test "the saved notice expires", %{conn: conn} do
-    {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-    save_cookie(view, "secret-value")
+    refute render(view) =~ "secret-value"
 
     send(view.pid, :expire_saved_flash)
-
     refute has_element?(view, "#ebay-cookie-saved")
   end
 
-  test "saving keeps the cookie out of the logs", %{conn: conn} do
+  test "reopens when eBay rejects the cookie", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-    level = Logger.level()
-    on_exit(fn -> Logger.configure(level: level) end)
-
-    log =
-      capture_log(fn ->
-        Logger.configure(level: :debug)
-        save_cookie(view, "secret-value")
-        Logger.configure(level: level)
-      end)
-
-    assert log =~ ~s("ebay_cookie" => "[FILTERED]")
-    refute log =~ "secret-value"
-  end
-
-  test "reopens empty when eBay rejects the cookie", %{conn: conn} do
-    {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-    save_cookie(view, "secret-value")
+    :ok = Session.set("secret-value")
 
     :ok = Session.reject("secret-value", 429, "eBay returned 429")
 
@@ -105,26 +76,6 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     assert has_element?(view, "#ebay-cookie-reason", "eBay returned 429")
     refute has_element?(view, "#ebay-cookie-saved")
     refute render(view) =~ "secret-value"
-  end
-
-  test "closes when the cookie is saved from another page", %{conn: conn} do
-    {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-
-    :ok = Session.set("secret-value")
-
-    refute has_element?(view, "#ebay-cookie-popover")
-  end
-
-  test "saving retries a failed read", %{conn: conn} do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=404")
-    {:error, _} = perform_job(FetchDraft, %{draft_id: draft.id}, attempt: 3)
-    Repo.update_all(Oban.Job, set: [state: "discarded"])
-    {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
-
-    save_cookie(view, "secret-value")
-
-    assert_enqueued(priority: 2, worker: FetchDraft, args: %{draft_id: draft.id})
-    assert Drafts.get_draft!(draft.id).fetch_error == nil
   end
 
   test "drafts pages have the popover only while the cookie is needed", %{conn: conn} do
@@ -180,12 +131,6 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     %{photos: [photo]} = Drafts.get_draft!(draft.id)
     :ok = perform_job(EditPhoto, %{photo_id: photo.id})
     Drafts.get_draft!(draft.id)
-  end
-
-  defp save_cookie(view, value) do
-    view
-    |> form("#ebay-cookie-form", ebay_cookie: %{value: value})
-    |> render_submit()
   end
 
   # The popover is its own LiveView in the root layout, outside each page's view.

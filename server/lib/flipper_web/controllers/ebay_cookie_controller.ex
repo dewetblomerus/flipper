@@ -9,7 +9,7 @@ defmodule FlipperWeb.EbayCookieController do
 
   def create(conn, params) do
     with :ok <- authorize(conn),
-         cookie when is_binary(cookie) <- params["cookie"],
+         cookie when is_binary(cookie) <- params["ebay_cookie"],
          :ok <- Drafts.save_cookie(cookie) do
       send_resp(conn, 204, "")
     else
