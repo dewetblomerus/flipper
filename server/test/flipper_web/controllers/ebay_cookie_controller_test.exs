@@ -11,11 +11,12 @@ defmodule FlipperWeb.EbayCookieControllerTest do
 
   setup do
     path = Application.fetch_env!(:flipper, :ebay_cookie_path)
-    File.rm(path)
+    files = [path, path <> ".reloaded"]
+    Enum.each(files, &File.rm/1)
     Session.refresh()
 
     on_exit(fn ->
-      File.rm(path)
+      Enum.each(files, &File.rm/1)
       Session.refresh()
     end)
   end
@@ -88,5 +89,23 @@ defmodule FlipperWeb.EbayCookieControllerTest do
 
     assert response(conn, 422)
     assert is_nil(Session.cookie())
+  end
+
+  test "tells the extension to reload once while a cookie is needed", %{conn: conn} do
+    reload = fn ->
+      conn
+      |> put_req_header("authorization", "Bearer test-extension-token")
+      |> post(~p"/api/ebay_cookie/reload")
+      |> json_response(200)
+    end
+
+    assert reload.() == %{"reload" => true}
+    assert reload.() == %{"reload" => false}
+  end
+
+  test "refuses a reload check without the token", %{conn: conn} do
+    conn = post(conn, ~p"/api/ebay_cookie/reload")
+
+    assert response(conn, 401)
   end
 end

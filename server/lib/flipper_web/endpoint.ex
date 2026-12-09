@@ -41,7 +41,7 @@ defmodule FlipperWeb.Endpoint do
     cookie_key: "request_logger"
 
   plug Plug.RequestId
-  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: {__MODULE__, :log_level, []}
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -52,4 +52,9 @@ defmodule FlipperWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug FlipperWeb.Router
+
+  @doc false
+  # The extension asks every second whether to reload eBay.
+  def log_level(%{path_info: ["api", "ebay_cookie", "reload"]}), do: false
+  def log_level(_conn), do: :info
 end

@@ -1,11 +1,13 @@
 defmodule FlipperWeb.EbayCookieController do
   @moduledoc """
-  Saves the eBay cookie the browser extension sends.
+  Saves the eBay cookie the browser extension sends, and tells it when to reload the
+  Seller Hub drafts page.
   """
 
   use FlipperWeb, :controller
 
   alias Flipper.Drafts
+  alias Flipper.Ebay.TabReload
 
   def create(conn, params) do
     with :ok <- authorize(conn),
@@ -15,6 +17,13 @@ defmodule FlipperWeb.EbayCookieController do
     else
       :unauthorized -> send_resp(conn, 401, "")
       _invalid -> send_resp(conn, 422, "")
+    end
+  end
+
+  def reload(conn, _params) do
+    case authorize(conn) do
+      :ok -> json(conn, %{reload: TabReload.claim()})
+      :unauthorized -> send_resp(conn, 401, "")
     end
   end
 

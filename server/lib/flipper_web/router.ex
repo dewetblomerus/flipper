@@ -44,6 +44,8 @@ defmodule FlipperWeb.Router do
     pipe_through :api
 
     post "/ebay_cookie", EbayCookieController, :create
+    # The extension asks every second, so it stays out of the log.
+    post "/ebay_cookie/reload", EbayCookieController, :reload, log: false
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

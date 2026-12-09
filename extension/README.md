@@ -1,6 +1,6 @@
 # eBay cookie extension
 
-A Chrome extension, loaded unpacked, that saves the eBay cookie to Flipper each time the Seller Hub drafts page loads.
+A Chrome extension, loaded unpacked, that saves the eBay cookie to Flipper each time the Seller Hub drafts page loads. While Flipper needs a cookie, it reloads that page, or opens it, at most once every 5 minutes.
 
 ## Install
 
