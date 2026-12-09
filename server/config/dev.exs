@@ -57,6 +57,20 @@ config :flipper, dev_routes: true
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 
+# Also log to log/dev.log, with timestamps, for reading outside the terminal.
+config :flipper, :logger, [
+  {:handler, :file_log, :logger_std_h,
+   %{
+     config: %{
+       file: ~c"#{Path.expand("../log/dev.log", __DIR__)}",
+       max_no_bytes: 10_000_000,
+       max_no_files: 5
+     },
+     formatter:
+       Logger.Formatter.new(format: "$date $time [$level] $message\n", colors: [enabled: false])
+   }}
+]
+
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
