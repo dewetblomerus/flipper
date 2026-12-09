@@ -1,6 +1,7 @@
 defmodule Flipper.Ebay.CookieAlert do
   @moduledoc """
-  Sends a Pushover notification once each time the app starts needing an eBay cookie.
+  Sends a Pushover notification once each time the app needs an eBay cookie for a minute,
+  time the extension has to save a new one.
 
   A marker file beside the cookie makes every server on the machine agree on once. A saved
   cookie removes it. A failed send removes it too, so the next change retries.
@@ -14,9 +15,10 @@ defmodule Flipper.Ebay.CookieAlert do
   require Logger
 
   @title "Flipper needs an eBay cookie"
+  @grace_ms :timer.minutes(1)
 
   @doc """
-  Options: `:token` and `:user` for Pushover, `:req_options`, `:name`.
+  Options: `:token` and `:user` for Pushover, `:req_options`, `:name`, `:grace_ms`.
   """
   def start_link(opts) do
     {name, opts} = Keyword.pop(opts, :name, __MODULE__)
@@ -26,22 +28,47 @@ defmodule Flipper.Ebay.CookieAlert do
   @impl true
   def init(opts) do
     Session.subscribe()
-    {:ok, Keyword.take(opts, [:token, :user, :req_options]), {:continue, :check}}
+
+    state = %{
+      pushover: Keyword.take(opts, [:token, :user, :req_options]),
+      grace_ms: Keyword.get(opts, :grace_ms, @grace_ms),
+      needed_since: nil
+    }
+
+    {:ok, state, {:continue, :check}}
   end
 
   @impl true
-  def handle_continue(:check, opts), do: {:noreply, check(opts)}
+  def handle_continue(:check, state), do: {:noreply, check(state)}
 
   @impl true
-  def handle_info(:ebay_session_changed, opts), do: {:noreply, check(opts)}
+  def handle_info(:ebay_session_changed, state), do: {:noreply, check(state)}
 
-  defp check(opts) do
+  def handle_info(:grace_over, state), do: {:noreply, check(state)}
+
+  defp check(state) do
     case message() do
-      nil -> File.rm(marker())
-      message -> if claim(), do: alert(message, opts)
-    end
+      nil ->
+        File.rm(marker())
+        %{state | needed_since: nil}
 
-    opts
+      message ->
+        state = start_need(state)
+        if waited?(state) and claim(), do: alert(message, state.pushover)
+        state
+    end
+  end
+
+  # A timer from an earlier need finds this one too young and does nothing.
+  defp start_need(%{needed_since: nil, grace_ms: grace_ms} = state) do
+    if grace_ms > 0, do: Process.send_after(self(), :grace_over, grace_ms)
+    %{state | needed_since: System.monotonic_time(:millisecond)}
+  end
+
+  defp start_need(state), do: state
+
+  defp waited?(%{needed_since: since, grace_ms: grace_ms}) do
+    System.monotonic_time(:millisecond) - since >= grace_ms
   end
 
   defp message do

@@ -54,6 +54,25 @@ defmodule Flipper.Ebay.CookieAlertTest do
     refute_received {:pushover, _params}
   end
 
+  test "waits for the extension before alerting" do
+    alert = start_alert(:alert, 100)
+
+    send(alert, :grace_over)
+    assert sync(alert)
+    refute_received {:pushover, _params}
+
+    assert_receive {:pushover, %{"message" => "No eBay cookie is saved."}}, 1_000
+  end
+
+  test "stays quiet when the extension saves a cookie in time" do
+    alert = start_alert(:alert, 100)
+
+    assert :ok = Session.set("secret-value")
+    assert sync(alert)
+
+    refute_receive {:pushover, _params}, 300
+  end
+
   test "stays quiet while a cookie works" do
     assert :ok = Session.set("secret-value")
 
@@ -114,14 +133,15 @@ defmodule Flipper.Ebay.CookieAlertTest do
     assert File.exists?(marker)
   end
 
-  defp start_alert(name) do
+  defp start_alert(name, grace_ms \\ 0) do
     sync(
       start_supervised!(
         {CookieAlert,
          name: name,
          token: "app-token",
          user: "user-key",
-         req_options: [plug: {Req.Test, __MODULE__}, retry: false]},
+         req_options: [plug: {Req.Test, __MODULE__}, retry: false],
+         grace_ms: grace_ms},
         id: name
       )
     )
