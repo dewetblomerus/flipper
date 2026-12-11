@@ -265,7 +265,7 @@ defmodule Flipper.Descriptions do
   defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own}) do
     [
       {"Overall Goal & Directions", prompt},
-      {"Product Category Specific Details", own},
+      {"Product Category Information, use only what can apply to this specific product", own},
       {"System Rules", @personalize_rules}
     ]
     |> Enum.reject(fn {_heading, body} -> body in [nil, ""] end)

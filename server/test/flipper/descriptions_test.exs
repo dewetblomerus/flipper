@@ -182,7 +182,8 @@ defmodule Flipper.DescriptionsTest do
 
     assert system ==
              @goal <>
-               "\n\n# Product Category Specific Details\nName the colors.\n\n" <> @rules
+               "\n\n# Product Category Information, use only what can apply to this specific product\nName the colors.\n\n" <>
+               @rules
 
     assert facts ==
              "Title: Vintage lamp\nCategory: Home > Towels\nMaterial: Cotton\nCanned description: Soft."
