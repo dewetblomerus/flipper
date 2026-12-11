@@ -22,10 +22,4 @@
 - `ebay_cookie_requests` has a jittered 10s dispatch cooldown, so its jobs start at least 5s apart.
 - Writes to eBay run first, then a person's reads, then unattended reads.
 - The automated steps are the drafts import, the photo edit, the description choice, its personalization, and the field removals. Further automations are new states and jobs.
-- Single household, and strictly single tenant. One database is the whole business. A multi-tenant SaaS is a rewrite on a fresh database.
-
-# To-do
-
-## Permissions
-
-A permission limits which human step a user can perform. An outsourced worker receives only that step.
+- Runs on one laptop and serves the LAN. One database holds everything.

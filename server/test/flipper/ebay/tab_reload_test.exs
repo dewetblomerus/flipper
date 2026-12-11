@@ -7,13 +7,10 @@ defmodule Flipper.Ebay.TabReloadTest do
   setup do
     path = Application.fetch_env!(:flipper, :ebay_cookie_path)
     marker = path <> ".reloaded"
-    previous = Application.get_env(:flipper, :ebay_cookie)
-    Application.put_env(:flipper, :ebay_cookie, nil)
     for file <- [path, marker], do: File.rm(file)
 
     on_exit(fn ->
       for file <- [path, marker], do: File.rm(file)
-      Application.put_env(:flipper, :ebay_cookie, previous)
     end)
 
     %{marker: marker}

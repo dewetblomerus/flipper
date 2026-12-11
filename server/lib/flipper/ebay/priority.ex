@@ -1,4 +1,4 @@
-defmodule Flipper.Workers.EbayPriority do
+defmodule Flipper.Ebay.Priority do
   @moduledoc """
   Job priorities in `ebay_cookie_requests`. Lower runs first.
   """

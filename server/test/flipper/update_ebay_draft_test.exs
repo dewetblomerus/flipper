@@ -4,8 +4,10 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
-  alias Flipper.Drafts.Photo
   alias Flipper.Drafts.Snapshot
+  alias Flipper.Ebay.Sync
+  alias Flipper.Photos
+  alias Flipper.Photos.Photo
   alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.RecordLostEbayWrites
@@ -48,7 +50,7 @@ defmodule Flipper.UpdateEbayDraftTest do
   test "picking a photo approves every removal and queues one write" do
     {draft, photo} = edited_draft("22")
 
-    assert {:ok, %Photo{use_edited: true}} = Drafts.choose_edit(photo, true)
+    assert {:ok, %Photo{use_edited: true}} = Photos.choose_edit(photo, true)
 
     draft = Repo.get!(Draft, draft.id)
     assert draft.state == "field_removals_approved"
@@ -64,7 +66,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   test "the job saves the edit and the removals together, and finishes the draft" do
     {draft, photo} = edited_draft("22")
-    {:ok, _photo} = Drafts.choose_edit(photo, true)
+    {:ok, _photo} = Photos.choose_edit(photo, true)
 
     assert :ok = perform_job(UpdateEbayDraft, %{draft_id: draft.id})
     assert_received {:ebay_photo_uploaded, "22", path, "image/png"}
@@ -87,7 +89,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   test "picking the original saves only the removals" do
     {draft, photo} = edited_draft("22")
-    {:ok, _photo} = Drafts.choose_edit(photo, false)
+    {:ok, _photo} = Photos.choose_edit(photo, false)
 
     assert :ok = perform_job(UpdateEbayDraft, %{draft_id: draft.id})
     refute_received {:ebay_photo_uploaded, _, _, _}
@@ -98,7 +100,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   test "a draft with nothing to remove saves only the photo" do
     {draft, photo} = edited_draft("33")
-    {:ok, _photo} = Drafts.choose_edit(photo, true)
+    {:ok, _photo} = Photos.choose_edit(photo, true)
 
     assert :ok = perform_job(UpdateEbayDraft, %{draft_id: draft.id})
     assert_received {:ebay_draft_updated, "33", %{photo: @new_url, remove: []}}
@@ -107,11 +109,11 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   test "an approved choice is locked and its edit is not redone" do
     {draft, photo} = edited_draft("22")
-    {:ok, _photo} = Drafts.choose_edit(photo, false)
+    {:ok, _photo} = Photos.choose_edit(photo, false)
 
-    assert {:error, :invalid_transition} = Drafts.choose_edit(photo, true)
+    assert {:error, :invalid_transition} = Photos.choose_edit(photo, true)
     assert Repo.get!(Photo, photo.id).use_edited == false
-    assert {:error, :invalid_transition} = Drafts.redo_edits(Drafts.get_draft!(draft.id))
+    assert {:error, :invalid_transition} = Photos.redo_edits(Drafts.get_draft!(draft.id))
     assert Repo.get!(Photo, photo.id).edited_path
   end
 
@@ -119,7 +121,7 @@ defmodule Flipper.UpdateEbayDraftTest do
     {draft, photo} = edited_draft("22")
     Repo.delete_all(Snapshot)
 
-    assert {:error, :removals_not_drafted} = Drafts.choose_edit(photo, true)
+    assert {:error, :removals_not_drafted} = Photos.choose_edit(photo, true)
     assert Repo.get!(Draft, draft.id).state == "photo_edits_drafted"
     assert Repo.get!(Photo, photo.id).use_edited == nil
     assert [] = all_enqueued(worker: UpdateEbayDraft)
@@ -136,7 +138,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   test "the last failed attempt records the error, and a retry reuses the upload" do
     {draft, photo} = edited_draft("500")
-    {:ok, _photo} = Drafts.choose_edit(photo, true)
+    {:ok, _photo} = Photos.choose_edit(photo, true)
 
     assert {:error, "eBay returned 500"} =
              perform_job(UpdateEbayDraft, %{draft_id: draft.id}, attempt: 1)
@@ -155,7 +157,7 @@ defmodule Flipper.UpdateEbayDraftTest do
     assert photo.replaced_on_ebay_at == nil
 
     discard_available_jobs()
-    assert {:ok, %Draft{ebay_error: nil}} = Drafts.retry_ebay(draft)
+    assert {:ok, %Draft{ebay_error: nil}} = Sync.retry_ebay(draft)
     assert_enqueued(worker: UpdateEbayDraft, args: %{draft_id: draft.id})
   end
 
@@ -165,13 +167,13 @@ defmodule Flipper.UpdateEbayDraftTest do
     # perform_job/3 leaves the stored job incomplete, as it is while the worker still runs.
     assert [job] = all_enqueued(worker: UpdateEbayDraft)
 
-    assert {:error, :job_already_queued} = Drafts.retry_ebay(draft)
+    assert {:error, :job_already_queued} = Sync.retry_ebay(draft)
     assert Repo.get!(Draft, draft.id).ebay_error == "eBay returned 500"
     assert [^job] = all_enqueued(worker: UpdateEbayDraft)
   end
 
   test "a draft without an error has nothing to retry" do
-    assert {:error, :nothing_to_retry} = Drafts.retry_ebay(approved_draft("22"))
+    assert {:error, :nothing_to_retry} = Sync.retry_ebay(approved_draft("22"))
   end
 
   test "a write whose job ends without an error becomes retryable" do
@@ -185,7 +187,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
     draft = Repo.get!(Draft, draft.id)
     assert is_binary(draft.ebay_error)
-    assert {:ok, %Draft{ebay_error: nil}} = Drafts.retry_ebay(draft)
+    assert {:ok, %Draft{ebay_error: nil}} = Sync.retry_ebay(draft)
     assert_enqueued(worker: UpdateEbayDraft, args: %{draft_id: draft.id})
   end
 
@@ -209,7 +211,7 @@ defmodule Flipper.UpdateEbayDraftTest do
 
   defp approved_draft(ebay_draft_id) do
     {draft, photo} = edited_draft(ebay_draft_id)
-    {:ok, _photo} = Drafts.choose_edit(photo, false)
+    {:ok, _photo} = Photos.choose_edit(photo, false)
     Drafts.get_draft!(draft.id)
   end
 

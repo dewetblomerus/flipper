@@ -6,13 +6,13 @@ defmodule FlipperWeb.EbayCookieController do
 
   use FlipperWeb, :controller
 
-  alias Flipper.Drafts
+  alias Flipper.Ebay.Sync
   alias Flipper.Ebay.TabReload
 
   def create(conn, params) do
     with :ok <- authorize(conn),
          cookie when is_binary(cookie) <- params["ebay_cookie"],
-         :ok <- Drafts.save_cookie(cookie) do
+         :ok <- Sync.save_cookie(cookie) do
       send_resp(conn, 204, "")
     else
       :unauthorized -> send_resp(conn, 401, "")

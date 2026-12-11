@@ -3,11 +3,11 @@ defmodule Flipper.Workers.UpdateEbayDraft do
   Saves the approved photo and field removals to the eBay draft and finishes it.
   """
 
-  alias Flipper.Workers.EbayPriority
+  alias Flipper.Ebay.Priority
 
   use Oban.Worker,
     queue: :ebay_cookie_requests,
-    priority: EbayPriority.write(),
+    priority: Priority.write(),
     max_attempts: 3,
     unique: [
       period: :infinity,
@@ -16,6 +16,7 @@ defmodule Flipper.Workers.UpdateEbayDraft do
     ]
 
   alias Flipper.Drafts
+  alias Flipper.Ebay.Sync
 
   @impl true
   def timeout(_job), do: :timer.minutes(5)
@@ -24,12 +25,12 @@ defmodule Flipper.Workers.UpdateEbayDraft do
   def perform(%Oban.Job{args: %{"draft_id" => id}, attempt: attempt, max_attempts: max_attempts}) do
     draft = Drafts.get_draft!(id)
 
-    case Drafts.update_on_ebay(draft) do
+    case Sync.update_on_ebay(draft) do
       :ok ->
         :ok
 
       {:error, reason} when attempt == max_attempts ->
-        Drafts.record_ebay_error(Drafts.get_draft!(id), error_message(reason))
+        Sync.record_ebay_error(Drafts.get_draft!(id), error_message(reason))
         {:error, reason}
 
       {:error, reason} ->

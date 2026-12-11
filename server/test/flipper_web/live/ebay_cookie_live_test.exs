@@ -13,21 +13,13 @@ defmodule FlipperWeb.EbayCookieLiveTest do
   setup do
     path = Application.fetch_env!(:flipper, :ebay_cookie_path)
     rejected = path <> ".rejected"
-    previous = Application.get_env(:flipper, :ebay_cookie)
     File.rm(path)
     File.rm(rejected)
-    Application.put_env(:flipper, :ebay_cookie, nil)
     Session.refresh()
 
     on_exit(fn ->
       File.rm(path)
       File.rm(rejected)
-
-      if is_binary(previous) and previous != "" do
-        Application.put_env(:flipper, :ebay_cookie, previous)
-      else
-        Application.delete_env(:flipper, :ebay_cookie)
-      end
 
       Session.refresh()
     end)

@@ -1,6 +1,4 @@
 defmodule Flipper.Application do
-  # See https://elixir.hexdocs.pm/Application.html
-  # for more information on OTP Applications
   @moduledoc false
 
   use Application
@@ -20,15 +18,9 @@ defmodule Flipper.Application do
       {Oban, Application.fetch_env!(:flipper, Oban)},
       # Imports the drafts list at boot, which also rejects a stale cookie.
       {Task, &queue_boot_import/0},
-      {DNSCluster, query: Application.get_env(:flipper, :dns_cluster_query) || :ignore},
-      # Start a worker by calling: Flipper.Worker.start_link(arg)
-      # {Flipper.Worker, arg},
-      # Start to serve requests, typically the last entry
       FlipperWeb.Endpoint
     ]
 
-    # See https://elixir.hexdocs.pm/Supervisor.html
-    # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Flipper.Supervisor]
     Supervisor.start_link(children, opts)
   end

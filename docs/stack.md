@@ -3,7 +3,8 @@
 - Elixir / Phoenix LiveView
 - PostgreSQL
 - Oban (open-source) for background jobs, with Oban Web at `/oban`
-- In dev, the server also logs to `server/log/dev.log`, with timestamps
+- The server also logs to `server/log/dev.log`, with timestamps
 - [Grounding DINO base](https://huggingface.co/IDEA-Research/grounding-dino-base) finds the product box from the draft title. Pillow crops and brightens the original photo. The local `python3` needs CPU PyTorch and `transformers`.
-- Anthropic Messages API, called with Req, chooses the canned description. The server does not start without `ANTHROPIC_API_KEY`.
-- Fly.io — a small shared-cpu machine is sufficient
+- Anthropic Messages API, called with Req, chooses and personalizes the canned description. The server does not start without `ANTHROPIC_API_KEY`.
+- Pushover sends the cookie alert. A Chrome [extension](../extension/README.md) saves the eBay cookie.
+- Runs with `mix phx.server` on one laptop and serves the LAN.

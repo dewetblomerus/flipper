@@ -1,7 +1,7 @@
 defmodule FlipperWeb.PhotoController do
   use FlipperWeb, :controller
 
-  alias Flipper.Drafts
+  alias Flipper.Photos
 
   def show(conn, %{"id" => id}) do
     send_photo(conn, id, :original)
@@ -12,7 +12,7 @@ defmodule FlipperWeb.PhotoController do
   end
 
   defp send_photo(conn, id, version) do
-    case Drafts.photo_file(Drafts.get_photo!(id), version) do
+    case Photos.photo_file(Photos.get_photo!(id), version) do
       {:ok, path, type} ->
         conn
         |> put_resp_content_type(type)

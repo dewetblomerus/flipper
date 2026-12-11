@@ -4,6 +4,8 @@ defmodule Flipper.DraftsTest do
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Ebay.Sync
+  alias Flipper.Photos
   alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.UpdateEbayDraft
@@ -126,7 +128,7 @@ defmodule Flipper.DraftsTest do
     )
 
     discard_available_jobs()
-    assert {:ok, _draft} = Drafts.refresh(draft)
+    assert {:ok, _draft} = Sync.refresh(draft)
     assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
 
     draft = Drafts.get_draft!(draft.id)
@@ -165,7 +167,7 @@ defmodule Flipper.DraftsTest do
     discard_available_jobs()
     assert [] = all_enqueued(worker: FetchDraft, args: %{draft_id: draft.id})
 
-    assert {:ok, draft} = Drafts.refresh(draft)
+    assert {:ok, draft} = Sync.refresh(draft)
     assert draft.fetch_error == nil
     assert [_] = all_enqueued(worker: FetchDraft, args: %{draft_id: draft.id})
   end
@@ -176,7 +178,7 @@ defmodule Flipper.DraftsTest do
     discard_available_jobs()
 
     draft = Drafts.get_draft!(draft.id)
-    assert {:ok, refreshed} = Drafts.refresh(draft)
+    assert {:ok, refreshed} = Sync.refresh(draft)
     assert refreshed.state == "photos_taken"
     assert [] = all_enqueued(worker: FetchDraft, args: %{draft_id: draft.id})
   end
@@ -190,14 +192,14 @@ defmodule Flipper.DraftsTest do
     [photo] = Drafts.get_draft!(unsaved.id).photos
     assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
     Flipper.Describe.describe(unsaved)
-    assert {:ok, _photo} = Drafts.choose_edit(Drafts.get_photo!(photo.id), true)
+    assert {:ok, _photo} = Photos.choose_edit(Photos.get_photo!(photo.id), true)
     assert {:error, _} = perform_job(UpdateEbayDraft, %{draft_id: unsaved.id}, attempt: 3)
 
     assert {:ok, _healthy} = Drafts.paste_url(@url)
     discard_available_jobs()
     Phoenix.PubSub.subscribe(Flipper.PubSub, "draft:#{unread.id}")
 
-    assert :ok = Drafts.retry_failed()
+    assert :ok = Sync.retry_failed()
 
     assert [_, _] = all_enqueued(queue: :ebay_cookie_requests)
     assert_enqueued(priority: 2, worker: FetchDraft, args: %{draft_id: unread.id})

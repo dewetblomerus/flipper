@@ -11,21 +11,13 @@ defmodule Flipper.Ebay.SessionTest do
   setup do
     path = Application.fetch_env!(:flipper, :ebay_cookie_path)
     rejected = path <> ".rejected"
-    previous = Application.get_env(:flipper, :ebay_cookie)
     File.rm(path)
     File.rm(rejected)
-    Application.put_env(:flipper, :ebay_cookie, nil)
     Session.refresh()
 
     on_exit(fn ->
       File.rm(path)
       File.rm(rejected)
-
-      if is_binary(previous) and previous != "" do
-        Application.put_env(:flipper, :ebay_cookie, previous)
-      else
-        Application.delete_env(:flipper, :ebay_cookie)
-      end
 
       Session.refresh()
     end)
@@ -47,11 +39,7 @@ defmodule Flipper.Ebay.SessionTest do
     assert Bitwise.band(File.stat!(path).mode, 0o777) == 0o600
   end
 
-  test "reads the file ahead of the env cookie, without copying that to disk", %{path: path} do
-    Application.put_env(:flipper, :ebay_cookie, "env-cookie")
-    assert Session.cookie() == "env-cookie"
-    refute File.exists?(path)
-
+  test "reads the cookie file, trimmed", %{path: path} do
     File.write!(path, "file-cookie\n")
     assert Session.cookie() == "file-cookie"
   end

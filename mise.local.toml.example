@@ -6,5 +6,5 @@ PUSHOVER_TOKEN = ""
 PUSHOVER_USER = ""
 # The eBay cookie extension's token, also set in extension/config.js.
 EXTENSION_TOKEN = ""
-# The Anthropic API key that chooses each draft's description.
+# The Anthropic API key that chooses and personalizes each draft's description.
 ANTHROPIC_API_KEY = ""

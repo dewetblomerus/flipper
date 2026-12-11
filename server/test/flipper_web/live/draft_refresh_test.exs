@@ -7,6 +7,7 @@ defmodule FlipperWeb.DraftRefreshTest do
 
   alias Flipper.Drafts
   alias Flipper.Ebay.Session
+  alias Flipper.Ebay.Sync
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.ImportDrafts
 
@@ -27,7 +28,7 @@ defmodule FlipperWeb.DraftRefreshTest do
     view |> element("#refresh-drafts") |> render_click()
 
     assert has_element?(view, "#refresh-drafts[disabled]", "Refreshing")
-    assert {:ok, %{conflict?: true}} = Drafts.refresh_list()
+    assert {:ok, %{conflict?: true}} = Sync.refresh_list()
     assert [_] = all_enqueued(worker: ImportDrafts)
     assert_enqueued(queue: :ebay_cookie_requests, priority: 1, worker: ImportDrafts)
   end
@@ -35,7 +36,7 @@ defmodule FlipperWeb.DraftRefreshTest do
   test "takes over a waiting unattended import" do
     {:ok, _job} = Oban.insert(ImportDrafts.new(%{}))
 
-    assert {:ok, _job} = Drafts.refresh_list()
+    assert {:ok, _job} = Sync.refresh_list()
 
     assert [%{priority: 1}] = all_enqueued(worker: ImportDrafts)
   end

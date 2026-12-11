@@ -16,19 +16,11 @@ defmodule Flipper.Ebay.CookieAlertTest do
 
     path = Application.fetch_env!(:flipper, :ebay_cookie_path)
     files = [path, path <> ".rejected", path <> ".alerted"]
-    previous = Application.get_env(:flipper, :ebay_cookie)
     Enum.each(files, &File.rm/1)
-    Application.put_env(:flipper, :ebay_cookie, nil)
     Session.refresh()
 
     on_exit(fn ->
       Enum.each(files, &File.rm/1)
-
-      if is_binary(previous) and previous != "" do
-        Application.put_env(:flipper, :ebay_cookie, previous)
-      else
-        Application.delete_env(:flipper, :ebay_cookie)
-      end
 
       Session.refresh()
     end)

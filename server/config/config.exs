@@ -9,7 +9,7 @@ import Config
 
 config :flipper,
   ecto_repos: [Flipper.Repo],
-  generators: [timestamp_type: :utc_datetime],
+  generators: [timestamp_type: :utc_datetime_usec],
   photo_dir: Path.expand("../uploads", __DIR__),
   photo_editor: Flipper.Photos.GroundingDino,
   photo_edit_python: "python3"
@@ -50,15 +50,6 @@ config :phoenix_live_view,
   # the attribute set on all root tags. Used for Phoenix.LiveView.ColocatedCSS.
   root_tag_attribute: "phx-r"
 
-# Configure the mailer
-#
-# By default it uses the "Local" adapter which stores the emails
-# locally. You can see the emails in your browser, at "/dev/mailbox".
-#
-# For production it's recommended to configure a different adapter
-# at the `config/runtime.exs`.
-config :flipper, Flipper.Mailer, adapter: Swoosh.Adapters.Local
-
 # Configure esbuild (the version is required)
 config :esbuild,
   version: "0.25.4",
@@ -90,7 +81,7 @@ config :logger, :default_formatter,
 config :phoenix, :json_library, Jason
 
 # Keep secrets out of logged params.
-config :phoenix, :filter_parameters, ["password", "ebay_cookie"]
+config :phoenix, :filter_parameters, ["ebay_cookie"]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

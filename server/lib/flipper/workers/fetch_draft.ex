@@ -3,11 +3,11 @@ defmodule Flipper.Workers.FetchDraft do
   Loads a draft's title, SKU, and photos from Seller Hub. A draft has one read at a time.
   """
 
-  alias Flipper.Workers.EbayPriority
+  alias Flipper.Ebay.Priority
 
   use Oban.Worker,
     queue: :ebay_cookie_requests,
-    priority: EbayPriority.person_read(),
+    priority: Priority.person_read(),
     max_attempts: 3,
     unique: [
       period: :infinity,
@@ -17,8 +17,9 @@ defmodule Flipper.Workers.FetchDraft do
 
   alias Flipper.Drafts
   alias Flipper.Ebay.Session
+  alias Flipper.Ebay.Sync
 
-  @unattended EbayPriority.unattended_read()
+  @unattended Priority.unattended_read()
 
   @impl true
   def timeout(_job), do: :timer.minutes(5)
@@ -28,7 +29,7 @@ defmodule Flipper.Workers.FetchDraft do
     draft = Drafts.get_draft!(id)
 
     if blocked?(job, draft) do
-      Drafts.record_fetch_error(draft, "eBay cookie needs attention")
+      Sync.record_fetch_error(draft, "eBay cookie needs attention")
       {:cancel, "eBay cookie needs attention"}
     else
       fetch(draft, job)
@@ -40,12 +41,12 @@ defmodule Flipper.Workers.FetchDraft do
   defp blocked?(_job, _draft), do: false
 
   defp fetch(draft, %Oban.Job{attempt: attempt, max_attempts: max_attempts}) do
-    case Drafts.fetch_from_ebay(draft) do
+    case Sync.fetch_from_ebay(draft) do
       :ok ->
         :ok
 
       {:error, reason} when attempt == max_attempts ->
-        Drafts.record_fetch_error(draft, error_message(reason))
+        Sync.record_fetch_error(draft, error_message(reason))
         {:error, reason}
 
       {:error, reason} ->

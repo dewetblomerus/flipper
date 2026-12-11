@@ -13,13 +13,13 @@ defmodule Flipper.Workers.EditPhoto do
       keys: [:photo_id]
     ]
 
-  alias Flipper.Drafts
+  alias Flipper.Photos
 
   @impl true
   def timeout(_job), do: :timer.minutes(5)
 
   @impl true
   def perform(%Oban.Job{args: %{"photo_id" => id}}) do
-    Drafts.edit_photo(Drafts.get_photo!(id))
+    Photos.edit_photo(Photos.get_photo!(id))
   end
 end

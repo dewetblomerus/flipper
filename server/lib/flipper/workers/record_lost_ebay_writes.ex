@@ -7,11 +7,11 @@ defmodule Flipper.Workers.RecordLostEbayWrites do
   # The next minute's run is the retry.
   use Oban.Worker, queue: :upkeep, max_attempts: 1
 
-  alias Flipper.Drafts
+  alias Flipper.Ebay.Sync
 
   @impl true
   def timeout(_job), do: :timer.minutes(5)
 
   @impl true
-  def perform(_job), do: Drafts.record_lost_ebay_writes()
+  def perform(_job), do: Sync.record_lost_ebay_writes()
 end

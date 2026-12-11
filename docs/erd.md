@@ -1,9 +1,5 @@
 # Entity relationship diagram
 
-Auth follows [Done Manager](https://github.com/dewetblomerus/donemanager): Ueberauth Auth0. A sign-in upserts `users` on `auth0_sub` and refreshes `email` and `display_name`.
-
-One database is the household. Drafts are shared by everyone who can sign in. A multi-tenant SaaS is a rewrite on a fresh database.
-
 ```mermaid
 erDiagram
     drafts ||--o{ photos : has
@@ -14,15 +10,6 @@ erDiagram
         bigint id PK
         string slug UK "not null"
         text body "not null"
-        datetime inserted_at
-        datetime updated_at
-    }
-
-    users {
-        bigint id PK
-        string auth0_sub UK "not null"
-        string email UK "not null"
-        string display_name
         datetime inserted_at
         datetime updated_at
     }
@@ -95,13 +82,7 @@ erDiagram
 - `drafts.import_read_at` is when an import last queued the draft's read.
 - `drafts.listed_at` is when eBay created the draft, from the drafts list. It is null until an import lists the draft.
 - `drafts.approved_removals` holds the eBay field names approved for removal. `ebay_error` is the last failed eBay update. Retry clears it.
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:d1a6a225f7bcb4ddf3591ed4e82cda4571abc31ec90b9d3b17e34155508e140e -->
-
 - `draft_snapshots.modules` is the Seller Hub draft as the fetch job last read it, keyed by eBay module name, without upload tokens. A draft has at most one. Deleting a draft deletes it.
-
-<!-- /coderabbit-ai-generated:v1 -->
 - `drafts.ebay_draft_id` is the Seller Hub `draft_id`, from a pasted eBay draft URL or the drafts list. It is unique. See [Drafts](drafts.md).
 - `photos.position` is unique per draft. Deleting a draft deletes its photos.
 - `original_path` and `edited_path` are disk paths. The original is never replaced. The edit job crops that original to the subject box, brightens it, and writes `edited_path` and `edited_content_type`. The background stays. A rework overwrites the edit in place.

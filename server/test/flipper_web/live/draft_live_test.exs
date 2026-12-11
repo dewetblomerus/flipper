@@ -7,7 +7,7 @@ defmodule FlipperWeb.DraftLiveTest do
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
-  alias Flipper.Drafts.Photo
+  alias Flipper.Photos.Photo
   alias Flipper.Repo
   alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.FetchDraft

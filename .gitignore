@@ -31,9 +31,6 @@ server/flipper-*.tar
 # Ignore assets that are produced by build tools.
 server/priv/static/assets/
 
-# Ignore digested assets cache.
-server/priv/static/cache_manifest.json
-
 # In case you use Node.js/npm, you want to ignore these.
 server/npm-debug.log
 server/assets/node_modules/
@@ -46,7 +43,6 @@ server/priv/__pycache__/
 
 # Saved eBay session cookie.
 /ebay_cookie*
-server/ebay_cookie
 
 # Local secrets, such as PUSHOVER_TOKEN and PUSHOVER_USER.
 mise.local.toml

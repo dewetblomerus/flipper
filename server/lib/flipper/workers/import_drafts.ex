@@ -4,16 +4,16 @@ defmodule Flipper.Workers.ImportDrafts do
   One import job waits or runs at a time.
   """
 
-  alias Flipper.Workers.EbayPriority
+  alias Flipper.Ebay.Priority
 
   use Oban.Worker,
     queue: :ebay_cookie_requests,
-    priority: EbayPriority.unattended_read(),
+    priority: Priority.unattended_read(),
     max_attempts: 1,
     unique: [period: :infinity, states: :incomplete, fields: [:worker]]
 
-  alias Flipper.Drafts
   alias Flipper.Ebay.Session
+  alias Flipper.Ebay.Sync
 
   require Logger
 
@@ -28,12 +28,12 @@ defmodule Flipper.Workers.ImportDrafts do
         _status -> {:cancel, "eBay cookie needs attention"}
       end
 
-    Drafts.broadcast_import(result)
+    Sync.broadcast_import(result)
     result
   end
 
   defp import_drafts do
-    with {:error, reason} <- Drafts.import_from_ebay() do
+    with {:error, reason} <- Sync.import_from_ebay() do
       Logger.warning("eBay drafts import failed: #{reason}")
       {:error, reason}
     end

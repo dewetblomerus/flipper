@@ -28,12 +28,6 @@ config :flipper, FlipperWeb.Endpoint,
   secret_key_base: "BEwqx1m02D5GdH1PRHO+AgXEpipJ3IAJr4K246SP6TFUqmB23V0/3WEjcjhnc8/R",
   server: false
 
-# In test we don't send emails
-config :flipper, Flipper.Mailer, adapter: Swoosh.Adapters.Test
-
-# Disable swoosh api client as it is only required for production adapters
-config :swoosh, :api_client, false
-
 config :flipper, Oban, testing: :manual, queues: false, plugins: false
 
 config :flipper,

@@ -11,7 +11,7 @@ defmodule Flipper.Descriptions do
   alias Flipper.Descriptions.Facts
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
-  alias Flipper.Drafts.Photo
+  alias Flipper.Photos
   alias Flipper.Prompts
   alias Flipper.Repo
   alias Flipper.Seeds
@@ -271,10 +271,9 @@ defmodule Flipper.Descriptions do
   defp due?(_draft, _canned_id), do: false
 
   defp first_photo(draft_id) do
-    photo =
-      Repo.one(from p in Photo, where: p.draft_id == ^draft_id, order_by: p.position, limit: 1)
+    photo = Photos.first_photo(draft_id)
 
-    case photo && Drafts.photo_file(photo) do
+    case photo && Photos.photo_file(photo) do
       {:ok, path, type} -> {:ok, path, type}
       _ -> {:error, "the first photo is missing"}
     end

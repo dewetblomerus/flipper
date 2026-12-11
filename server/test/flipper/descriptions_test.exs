@@ -6,6 +6,7 @@ defmodule Flipper.DescriptionsTest do
   alias Flipper.Descriptions
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Photos
   alias Flipper.Workers.ChooseDescription
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.PersonalizeDescription
@@ -95,13 +96,13 @@ defmodule Flipper.DescriptionsTest do
     draft = fetched_draft()
     [photo] = Drafts.get_draft!(draft.id).photos
     :ok = perform_job(Flipper.Workers.EditPhoto, %{photo_id: photo.id})
-    photo = Drafts.get_photo!(photo.id)
+    photo = Photos.get_photo!(photo.id)
 
-    assert {:error, :no_description} = Drafts.choose_edit(photo, true)
+    assert {:error, :no_description} = Photos.choose_edit(photo, true)
 
     {:ok, _draft} = Descriptions.pick(draft, towels.id)
     assert_enqueued(worker: PersonalizeDescription, args: %{canned_description_id: towels.id})
-    assert {:error, :personalizing} = Drafts.choose_edit(photo, true)
+    assert {:error, :personalizing} = Photos.choose_edit(photo, true)
     assert Repo.get!(Draft, draft.id).state == "photos_taken"
 
     Req.Test.stub(Ai, &Req.Test.json(&1, personalization("Faded blue stripes.")))
@@ -113,7 +114,7 @@ defmodule Flipper.DescriptionsTest do
              })
 
     assert Repo.get!(Draft, draft.id).state == "photo_edits_drafted"
-    assert {:ok, _photo} = Drafts.choose_edit(photo, true)
+    assert {:ok, _photo} = Photos.choose_edit(photo, true)
 
     draft = Repo.get!(Draft, draft.id)
     assert draft.description == "Soft.\n\nFaded blue stripes."

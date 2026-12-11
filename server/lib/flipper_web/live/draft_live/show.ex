@@ -3,6 +3,8 @@ defmodule FlipperWeb.DraftLive.Show do
 
   alias Flipper.Descriptions
   alias Flipper.Drafts
+  alias Flipper.Ebay.Sync
+  alias Flipper.Photos
 
   # The photo pick is locked from its approval on.
   @photo_locked ~w(photo_edits_approved field_removals_drafted field_removals_approved finished)
@@ -23,7 +25,7 @@ defmodule FlipperWeb.DraftLive.Show do
             phx-click="brighten"
             phx-value-direction="-1"
             aria-label="Decrease brightness"
-            disabled={brightness(@draft) <= Drafts.brightness_range().first}
+            disabled={brightness(@draft) <= Photos.brightness_range().first}
           >
             <.icon name="hero-minus" /> Brightness
           </.button>
@@ -33,7 +35,7 @@ defmodule FlipperWeb.DraftLive.Show do
             phx-click="brighten"
             phx-value-direction="1"
             aria-label="Increase brightness"
-            disabled={brightness(@draft) >= Drafts.brightness_range().last}
+            disabled={brightness(@draft) >= Photos.brightness_range().last}
           >
             <.icon name="hero-plus" /> Brightness
           </.button>
@@ -241,7 +243,7 @@ defmodule FlipperWeb.DraftLive.Show do
 
   @impl true
   def handle_event("refresh", _params, socket) do
-    case Drafts.refresh(socket.assigns.draft) do
+    case Sync.refresh(socket.assigns.draft) do
       {:ok, draft} ->
         draft = Drafts.get_draft!(draft.id)
 
@@ -257,7 +259,7 @@ defmodule FlipperWeb.DraftLive.Show do
 
   @impl true
   def handle_event("redo_edits", _params, socket) do
-    case Drafts.redo_edits(socket.assigns.draft) do
+    case Photos.redo_edits(socket.assigns.draft) do
       {:ok, draft} ->
         {:noreply, assign_draft(socket, Drafts.get_draft!(draft.id))}
 
@@ -269,7 +271,7 @@ defmodule FlipperWeb.DraftLive.Show do
   @impl true
   def handle_event("brighten", %{"direction" => direction}, socket)
       when direction in ["-1", "1"] do
-    case Drafts.brighten_edit(socket.assigns.draft, String.to_integer(direction)) do
+    case Photos.brighten_edit(socket.assigns.draft, String.to_integer(direction)) do
       :ok -> {:noreply, reload(socket)}
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not change brightness.")}
     end
@@ -277,7 +279,7 @@ defmodule FlipperWeb.DraftLive.Show do
 
   @impl true
   def handle_event("rotate", %{"degrees" => degrees}, socket) when degrees in ["90", "270"] do
-    case Drafts.rotate_edit(socket.assigns.draft, String.to_integer(degrees)) do
+    case Photos.rotate_edit(socket.assigns.draft, String.to_integer(degrees)) do
       :ok -> {:noreply, reload(socket)}
       {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not rotate the edit.")}
     end
@@ -285,7 +287,7 @@ defmodule FlipperWeb.DraftLive.Show do
 
   @impl true
   def handle_event("retry_ebay", _params, socket) do
-    case Drafts.retry_ebay(socket.assigns.draft) do
+    case Sync.retry_ebay(socket.assigns.draft) do
       {:ok, _draft} ->
         {:noreply, reload(socket)}
 
@@ -372,7 +374,7 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   defp save_choice(socket, draft, photo, use_edited) do
-    case Drafts.choose_edit(photo, use_edited) do
+    case Photos.choose_edit(photo, use_edited) do
       {:ok, _photo} ->
         {:noreply, assign_draft(socket, Drafts.get_draft!(draft.id))}
 

@@ -14,13 +14,7 @@ Pasting or refreshing a draft whose unattended read is waiting raises it to a pe
 
 An Oban job reads the Seller Hub draft with the saved cookie. It stores the title and the Custom label (SKU). A draft with both a SKU and photos downloads every photo at eBay's largest size and moves to `photos_taken`. Any other draft moves to `awaiting_sku` with no photos saved. Refresh on `/drafts/:id` reads the Seller Hub draft again when the draft has no photos.
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:6192e19deb76cd461b59bdbeb300001109af63ca936ee7f1d5942989b872b463 -->
-
 Each read keeps every module as the draft's snapshot, with photos as URLs, replacing the one before. The read that brings the photos is the last, so its snapshot holds every photo and field before Flipper changes them. A read must include item specifics and the title module.
-
-<!-- /coderabbit-ai-generated:v1 -->
 
 `photos_taken` starts one edit job for the first photo. The job finds the subject and crops that original photo toward a square, keeping a margin around the subject. A photo that is not 3:4 or 4:3 keeps its whole frame. The job brightens the result by 10%. The background stays. It stores the edited file, the subject box, the brightness, and the rotation. Later photos are not cropped. When the first photo has an edit and the description is chosen and personalized, the draft moves to `photo_edits_drafted`. `/drafts/:id` shows the title and the first photo's original beside its edit. Until that job finishes, the edit side shows Editing. Redo edit clears the first photo's edit, the chosen description, and its personalization, and runs the edit and choice jobs again. The draft returns to `photos_taken` until all three finish. While the pick is open, the two Brightness buttons (minus and plus) change the edit's brightness by 10 points, and Rotate left and Rotate right turn it a quarter turn. Each renders the edit from the original at once. The draft stays in `photo_edits_drafted`.
 

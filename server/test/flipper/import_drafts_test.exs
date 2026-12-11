@@ -7,6 +7,7 @@ defmodule Flipper.ImportDraftsTest do
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Ebay.Session
+  alias Flipper.Ebay.Sync
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.ImportDrafts
 
@@ -72,7 +73,7 @@ defmodule Flipper.ImportDraftsTest do
 
     {:ok, pasted} = paste("1")
     refreshed = Repo.get_by!(Draft, ebay_draft_id: "22")
-    {:ok, _draft} = Drafts.refresh(refreshed)
+    {:ok, _draft} = Sync.refresh(refreshed)
 
     jobs = all_enqueued(worker: FetchDraft)
     assert Enum.map(jobs, & &1.priority) == [1, 1]
@@ -118,7 +119,7 @@ defmodule Flipper.ImportDraftsTest do
     """)
 
     assert_raise Ecto.ConstraintError, ~r/reject_automated_read/, fn ->
-      Drafts.import_from_ebay()
+      Sync.import_from_ebay()
     end
 
     assert Repo.get!(Draft, waiting.id).import_read_at == nil
@@ -163,7 +164,7 @@ defmodule Flipper.ImportDraftsTest do
     list([listed("22", "", false)])
     assert :ok = perform_job(ImportDrafts, %{})
     waiting = Repo.get_by!(Draft, ebay_draft_id: "22")
-    :ok = Drafts.record_fetch_error(waiting, "eBay returned 500")
+    :ok = Sync.record_fetch_error(waiting, "eBay returned 500")
 
     list([listed("22", "A-2")])
 

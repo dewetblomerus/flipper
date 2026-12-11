@@ -21,7 +21,7 @@ defmodule Flipper.Drafts.Draft do
     field :personalization, :string
     field :personalization_error, :string
     belongs_to :canned_description, Flipper.Descriptions.CannedDescription
-    has_many :photos, Flipper.Drafts.Photo
+    has_many :photos, Flipper.Photos.Photo
 
     timestamps(type: :utc_datetime_usec)
   end

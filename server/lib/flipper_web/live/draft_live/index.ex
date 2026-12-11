@@ -2,6 +2,7 @@ defmodule FlipperWeb.DraftLive.Index do
   use FlipperWeb, :live_view
 
   alias Flipper.Drafts
+  alias Flipper.Ebay.Sync
 
   @flash_ms :timer.seconds(2)
 
@@ -55,7 +56,7 @@ defmodule FlipperWeb.DraftLive.Index do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Drafts.subscribe()
-      Drafts.subscribe_import()
+      Sync.subscribe_import()
     end
 
     {:ok,
@@ -67,7 +68,7 @@ defmodule FlipperWeb.DraftLive.Index do
 
   @impl true
   def handle_event("refresh_drafts", _params, socket) do
-    case Drafts.refresh_list() do
+    case Sync.refresh_list() do
       {:ok, _job} ->
         {:noreply, socket |> clear_flash() |> assign(:refreshing, true)}
 

@@ -1,4 +1,4 @@
-defmodule Flipper.Drafts.Photo do
+defmodule Flipper.Photos.Photo do
   use Ecto.Schema
   import Ecto.Changeset
 

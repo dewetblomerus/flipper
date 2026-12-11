@@ -16,13 +16,13 @@ defmodule Flipper.Ebay.Session do
   end
 
   def cookie do
-    read(path()) || present(Application.get_env(:flipper, :ebay_cookie))
+    read(path())
   end
 
   def status, do: status(cookie())
 
   @doc """
-  Seconds since the cookie was saved, or nil when it does not come from the file.
+  Seconds since the cookie was saved, or nil without one.
   """
   def age do
     case File.stat(path(), time: :posix) do
@@ -154,14 +154,12 @@ defmodule Flipper.Ebay.Session do
     |> String.trim()
   end
 
-  defp present(cookie) when is_binary(cookie) do
+  defp present(cookie) do
     case String.trim(cookie) do
       "" -> nil
       trimmed -> trimmed
     end
   end
-
-  defp present(_cookie), do: nil
 
   defp path do
     Application.fetch_env!(:flipper, :ebay_cookie_path)
