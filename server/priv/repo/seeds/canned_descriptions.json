@@ -117,7 +117,7 @@
       "I'm a 100% US seller based in Atlanta, Georgia."
     ],
     "personalize_prompt": [
-      "Here are some towel-searching keywords. Take a careful look at the photo in order to distinguish which kind of style or era this towel is, and then choose which of these trending keywords would apply to this towel.",
+      "Here are some trending towel-searching keywords, only use the ones that apply to this towel.",
       "",
       "geometric print, retro, disney, beach, collector, art deco, nostalgic, character-based, comic, mid-century modern, english florals, cottagecore, grand millenial, grandmacore, "
     ]
