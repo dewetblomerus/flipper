@@ -24,17 +24,23 @@ defmodule FlipperWeb.Router do
     get "/photos/:id", PhotoController, :show
 
     # Its own session, so moving to or from `/` reloads the root layout.
-    live_session :auto do
+    live_session :auto, on_mount: FlipperWeb.RequirePrompts do
       live "/", AutoLive
     end
 
-    live "/drafts", DraftLive.Index, :index
-    live "/drafts/new", DraftLive.Form, :new
-    live "/drafts/:id", DraftLive.Show, :show
+    live_session :default, on_mount: FlipperWeb.RequirePrompts do
+      live "/drafts", DraftLive.Index, :index
+      live "/drafts/new", DraftLive.Form, :new
+      live "/drafts/:id", DraftLive.Show, :show
 
-    live "/descriptions", DescriptionLive.Index, :index
-    live "/descriptions/new", DescriptionLive.Form, :new
-    live "/descriptions/:id/edit", DescriptionLive.Form, :edit
+      live "/descriptions", DescriptionLive.Index, :index
+      live "/descriptions/new", DescriptionLive.Form, :new
+      live "/descriptions/:id/edit", DescriptionLive.Form, :edit
+    end
+
+    live "/prompts", PromptLive.Index, :index
+    live "/prompts/new", PromptLive.Form, :new
+    live "/prompts/:id/edit", PromptLive.Form, :edit
   end
 
   scope "/" do

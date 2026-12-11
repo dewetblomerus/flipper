@@ -13,6 +13,8 @@ defmodule Flipper.Descriptions.CannedDescription do
   def changeset(canned, attrs) do
     canned
     |> cast(attrs, [:title, :body, :personalize_prompt])
+    |> update_change(:body, &Flipper.Seeds.unix_newlines/1)
+    |> update_change(:personalize_prompt, &Flipper.Seeds.unix_newlines/1)
     |> validate_required([:title, :body])
     |> unique_constraint(:title)
   end

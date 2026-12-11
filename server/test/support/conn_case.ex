@@ -33,6 +33,7 @@ defmodule FlipperWeb.ConnCase do
 
   setup tags do
     Flipper.DataCase.setup_sandbox(tags)
+    Flipper.DataCase.insert_prompts(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 end

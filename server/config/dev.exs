@@ -88,3 +88,6 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+# Saves in the web UI back up to seed files under git.
+config :flipper, seeds_dir: Path.expand("../priv/repo/seeds", __DIR__)

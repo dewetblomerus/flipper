@@ -31,6 +31,20 @@ defmodule Flipper.DataCase do
 
   setup tags do
     Flipper.DataCase.setup_sandbox(tags)
+    Flipper.DataCase.insert_prompts(tags)
+    :ok
+  end
+
+  @doc """
+  Inserts the prompts the app needs, unless the test is tagged `prompts: false`.
+  """
+  def insert_prompts(%{prompts: false}), do: :ok
+
+  def insert_prompts(_tags) do
+    for slug <- Flipper.Prompts.slugs() do
+      Flipper.Repo.insert!(%Flipper.Prompts.Prompt{slug: slug, body: "The #{slug} prompt."})
+    end
+
     :ok
   end
 

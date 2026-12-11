@@ -10,6 +10,14 @@ erDiagram
     drafts ||--o| draft_snapshots : keeps
     canned_descriptions ||--o{ drafts : "chosen for"
 
+    prompts {
+        bigint id PK
+        string slug UK "not null"
+        text body "not null"
+        datetime inserted_at
+        datetime updated_at
+    }
+
     users {
         bigint id PK
         string auth0_sub UK "not null"
@@ -104,8 +112,9 @@ erDiagram
 - An approved draft sends `edited_path` to eBay only when `use_edited` is true.
 - A draft reaches `photos_taken` from `started` or `awaiting_sku` only with both photos and a SKU.
 - Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit and the description is chosen and personalized.
-- Seeds add the seller's eBay description templates as canned descriptions, only when the table is empty. Seeds never overwrite.
-- `canned_descriptions.personalize_prompt` is the only prompt in the database. It follows the personalize prompt in code.
+- Seeds fill each empty table from its file in `server/priv/repo/seeds/`. Seeds never overwrite.
+- `prompts.slug` is `classification` or `personalization`. The app reads prompts by slug. The slug is set on create only.
+- `canned_descriptions.personalize_prompt` follows the personalization prompt.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.description` is the text saved to eBay. The pick writes it.
 - `drafts.description_error` is the last failed choice. Retry clears it.

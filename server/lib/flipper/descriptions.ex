@@ -12,48 +12,14 @@ defmodule Flipper.Descriptions do
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Photo
+  alias Flipper.Prompts
   alias Flipper.Repo
+  alias Flipper.Seeds
   alias Flipper.Workers.ChooseDescription
   alias Flipper.Workers.PersonalizeDescription
 
   # A draft's description can change until its photo pick.
   @open ~w(photos_taken photo_edits_drafted)
-
-  @choose_prompt """
-  You help list second-hand items on eBay. From the item's title, condition, and photo, \
-  choose the canned description that fits the item best. If no other description fits, choose New!.\
-  """
-
-  @personalize_prompt """
-  Your job is NOT simply to describe the item in the photograph. Your job is to think like an experienced reseller who understands vintage aesthetics, current design trends, collector interests, buyer search behavior, and the language people use when shopping.
-
-  Analyze each item and identify the most marketable aesthetic, style, era, and niche audience. Think beyond the obvious physical description.
-
-  I want you to approach every item from these angles:
-
-  1. Identify the Aesthetic Look for recognizable design movements, styles, eras, and aesthetics.  Identify the styles that genuinely fit the item. Don't force an aesthetic just because it's trending.
-
-  2. Think Like a Buyer
-  Identify the different types of buyers who might want this item and what they would search for.
-
-  3. Generate High-Value Search Keywords Prioritize terms with actual search relevance, not just creative-sounding adjectives.
-
-  4. Use those keywords to write 1-2 sentences that will help the right buyer find this item. Avoid repeating the canned description. Focus on what makes this item unique and appealing to collectors or enthusiasts,
-  do not describe the details of the item, just focus on using the keywords.
-
-  Some things to consider:
-
-  Choose what is most relevant to selling each item.
-
-  Most importantly: Think like a reseller trying to find the RIGHT BUYER, not an AI trying to describe a photograph.
-
-  For every item, ask yourself: What would someone who specifically loves this style, era, or aesthetic type into the eBay search bar?
-
-  DO NOT DESCRIBE THE ITEM. THE USERS CAN SEE THE ITEM. Instead, focus on the keywords that will help the right buyer find it and.
-
-  Write plain text, with no \
-  HTML, markdown, or emoji.
-  """
 
   def list_canned, do: Repo.all(from c in CannedDescription, order_by: c.title)
 
@@ -63,15 +29,21 @@ defmodule Flipper.Descriptions do
     %CannedDescription{}
     |> CannedDescription.changeset(attrs)
     |> Repo.insert()
+    |> Seeds.written(:canned_descriptions)
   end
 
   def update_canned(%CannedDescription{} = canned, attrs) do
     canned
     |> CannedDescription.changeset(attrs)
     |> Repo.update()
+    |> Seeds.written(:canned_descriptions)
   end
 
-  def delete_canned(%CannedDescription{} = canned), do: Repo.delete(canned)
+  def delete_canned(%CannedDescription{} = canned) do
+    canned
+    |> Repo.delete()
+    |> Seeds.written(:canned_descriptions)
+  end
 
   def change_canned(%CannedDescription{} = canned, attrs \\ %{}) do
     CannedDescription.changeset(canned, attrs)
@@ -127,10 +99,11 @@ defmodule Flipper.Descriptions do
     if chosen?(draft) do
       :ok
     else
-      with {:ok, path, type} <- first_photo(draft_id),
+      with {:ok, prompt} <- Prompts.body("classification"),
+           {:ok, path, type} <- first_photo(draft_id),
            {:ok, canned} <- canned_by_title(),
            {:ok, title} <-
-             Ai.choose(@choose_prompt, Facts.choose(draft), {path, type}, Map.keys(canned)) do
+             Ai.choose(prompt, Facts.choose(draft), {path, type}, Map.keys(canned)) do
         save_choice(draft_id, canned[title])
       end
     end
@@ -147,8 +120,9 @@ defmodule Flipper.Descriptions do
       canned = draft.canned_description
       facts = Facts.personalize(draft) ++ [{"Canned description", canned.body}]
 
-      with {:ok, path, type} <- first_photo(draft_id),
-           {:ok, text} <- Ai.personalize(personalize_prompt(canned), facts, {path, type}) do
+      with {:ok, prompt} <- Prompts.body("personalization"),
+           {:ok, path, type} <- first_photo(draft_id),
+           {:ok, text} <- Ai.personalize(personalize_prompt(prompt, canned), facts, {path, type}) do
         save_personalization(draft_id, canned_id, text)
       end
     else
@@ -285,11 +259,11 @@ defmodule Flipper.Descriptions do
     PersonalizeDescription.new(%{draft_id: draft_id, canned_description_id: canned_id})
   end
 
-  defp personalize_prompt(%CannedDescription{personalize_prompt: prompt})
-       when prompt not in [nil, ""],
-       do: @personalize_prompt <> "\n\n" <> prompt
+  defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own})
+       when own not in [nil, ""],
+       do: prompt <> "\n\n" <> own
 
-  defp personalize_prompt(_canned), do: @personalize_prompt
+  defp personalize_prompt(prompt, _canned), do: prompt
 
   defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)
 

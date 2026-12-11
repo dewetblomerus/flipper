@@ -60,6 +60,14 @@ defmodule Flipper.DescriptionsTest do
     assert_received {:facts, "Title: Vintage lamp\nCondition: New"}
   end
 
+  @tag prompts: false
+  test "choosing without the classification prompt fails" do
+    draft = fetched_draft()
+
+    assert {:error, "the classification prompt is missing"} =
+             perform_job(ChooseDescription, %{draft_id: draft.id})
+  end
+
   test "a person's pick stays", %{new_item: new_item} do
     draft = fetched_draft()
     {:ok, _draft} = Descriptions.pick(draft, new_item.id)
@@ -167,7 +175,7 @@ defmodule Flipper.DescriptionsTest do
     assert :ok = Descriptions.personalize(draft.id, towels.id)
 
     assert_received {:request, system, facts}
-    assert String.ends_with?(system, "\n\nName the colors.")
+    assert system == "The personalization prompt.\n\nName the colors."
 
     assert facts ==
              "Title: Vintage lamp\nCategory: Home > Towels\nMaterial: Cotton\nCanned description: Soft."
