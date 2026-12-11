@@ -10,6 +10,7 @@ A field is an object with a `name` and usually a `value`. For `title`, `subtitle
 | --- | --- |
 | Title, subtitle, custom label | `TITLE.titleField`, `.subtitleField`, `.customLabelField` |
 | Condition | `CONDITION.conditionField`: `value` is the numeric id, and the option with that `value` has the label, such as Good |
+| Category path, such as `Books & Magazines > Audiobooks` | `CATEGORY.primaryCategory.value` |
 | Condition description | `CONDITION`, field `itemConditionDescription` |
 | Description, as HTML | `DESCRIPTION.descriptionField.value` |
 | Photos, main first | `PHOTOS.photosInput.photos[].url` |

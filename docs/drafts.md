@@ -52,4 +52,4 @@ A published eBay listing is a `listings` row with `ebay_listing_id`. It referenc
 
 ## Personalization
 
-A later job sends the personalize prompt, the chosen description's `personalize_prompt`, the title, the first photo, and the canned body. Its text becomes `drafts.description`, which the pick approves.
+A later job sends the personalize prompt, the chosen description's `personalize_prompt`, the title, the selected condition, the category, the filled required item specifics, the first photo, and the canned body. Those fields come from the snapshot. Its text becomes `drafts.description`, which the pick approves.
