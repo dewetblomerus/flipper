@@ -1,7 +1,7 @@
 defmodule FlipperWeb.EbayCookieLive do
   @moduledoc """
-  Covers every page but `/` while the eBay cookie is missing or rejected, and opens the
-  Seller Hub drafts page, where the extension saves a new one.
+  A banner atop every page while the eBay cookie is missing or rejected. It opens the Seller
+  Hub drafts page, where the extension saves a new one.
   """
 
   use FlipperWeb, :live_view
@@ -16,31 +16,17 @@ defmodule FlipperWeb.EbayCookieLive do
     ~H"""
     <div
       :if={@status != :ok}
-      id="ebay-cookie-popover"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ebay-cookie-title"
-      class="fixed inset-0 z-40 flex overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      id="ebay-cookie-banner"
+      role="alert"
+      class="alert alert-warning m-4 flex flex-wrap items-center justify-between gap-2"
     >
-      <.focus_wrap
-        id="ebay-cookie-panel"
-        class="m-auto w-full max-w-lg space-y-4 rounded-2xl border border-base-300 bg-base-100 p-6 shadow-2xl"
-      >
-        <h2 id="ebay-cookie-title" class="text-lg font-semibold">{title(@status)}</h2>
-        <p :if={@rejection} id="ebay-cookie-reason" class="text-sm text-base-content/70">
-          {@rejection.error}
-        </p>
-        <.button
-          id="ebay-cookie-open"
-          href={@drafts_url}
-          target="_blank"
-          rel="noopener"
-          variant="primary"
-          autofocus
-        >
-          Open eBay drafts
-        </.button>
-      </.focus_wrap>
+      <div>
+        <p class="font-semibold">Ask De Wet to refresh the eBay cookie.</p>
+        <p :if={@rejection} id="ebay-cookie-reason" class="text-sm">{@rejection.error}</p>
+      </div>
+      <.button id="ebay-cookie-open" href={@drafts_url} target="_blank" rel="noopener">
+        Open eBay drafts
+      </.button>
     </div>
     <.flash id="ebay-cookie-saved" kind={:info} flash={@flash} />
     """
@@ -82,7 +68,4 @@ defmodule FlipperWeb.EbayCookieLive do
     |> assign(:status, Session.status())
     |> assign(:rejection, Session.rejection())
   end
-
-  defp title(:missing), do: "Add your eBay cookie"
-  defp title(:rejected), do: "eBay rejected the cookie"
 end

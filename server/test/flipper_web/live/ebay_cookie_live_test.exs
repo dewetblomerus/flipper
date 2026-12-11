@@ -35,24 +35,24 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     %{path: path}
   end
 
-  test "opens the drafts page in a new tab", %{conn: conn} do
+  test "asks for De Wet and opens the drafts page in a new tab", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
 
-    assert has_element?(view, "#ebay-cookie-popover", "Add your eBay cookie")
+    assert has_element?(view, "#ebay-cookie-banner", "Ask De Wet to refresh the eBay cookie.")
 
     assert has_element?(
              view,
-             ~s(a#ebay-cookie-open[href="https://www.ebay.com/sh/lst/drafts"][target="_blank"][autofocus])
+             ~s(a#ebay-cookie-open[href="https://www.ebay.com/sh/lst/drafts"][target="_blank"])
            )
   end
 
-  test "closes when another server saves the cookie", %{conn: conn, path: path} do
+  test "hides when another server saves the cookie", %{conn: conn, path: path} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
 
     File.write!(path, "other-server")
     :ok = Session.refresh()
 
-    refute has_element?(view, "#ebay-cookie-popover")
+    refute has_element?(view, "#ebay-cookie-banner")
   end
 
   test "says the cookie is saved, then the notice expires", %{conn: conn} do
@@ -66,38 +66,48 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     refute has_element?(view, "#ebay-cookie-saved")
   end
 
-  test "reopens when eBay rejects the cookie", %{conn: conn} do
+  test "returns when eBay rejects the cookie", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, FlipperWeb.EbayCookieLive)
     :ok = Session.set("secret-value")
 
     :ok = Session.reject("secret-value", 429, "eBay returned 429")
 
-    assert has_element?(view, "#ebay-cookie-popover", "eBay rejected the cookie")
+    assert has_element?(view, "#ebay-cookie-banner", "Ask De Wet to refresh the eBay cookie.")
     assert has_element?(view, "#ebay-cookie-reason", "eBay returned 429")
     refute has_element?(view, "#ebay-cookie-saved")
     refute render(view) =~ "secret-value"
   end
 
-  test "drafts pages have the popover only while the cookie is needed", %{conn: conn} do
+  test "every page has the banner only while the cookie is needed", %{conn: conn} do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=1")
-    paths = [~p"/drafts", ~p"/drafts/new", ~p"/drafts/#{draft}"]
 
-    for path <- paths, do: assert(popover?(conn, path))
+    paths = [
+      ~p"/",
+      ~p"/drafts",
+      ~p"/drafts/new",
+      ~p"/drafts/#{draft}",
+      ~p"/descriptions",
+      ~p"/descriptions/new",
+      ~p"/prompts",
+      ~p"/prompts/new"
+    ]
+
+    for path <- paths, do: assert(banner?(conn, path))
 
     :ok = Session.set("secret-value")
 
-    for path <- paths, do: refute(popover?(conn, path))
+    for path <- paths, do: refute(banner?(conn, path))
   end
 
-  test "/ never has the popover", %{conn: conn} do
-    refute popover?(conn, ~p"/")
+  test "the prompt form saves while the cookie is needed", %{conn: conn} do
+    [prompt | _] = Flipper.Prompts.list()
+    {:ok, form, _html} = live(conn, ~p"/prompts/#{prompt}/edit")
 
-    pending_pick()
-    refute popover?(conn, ~p"/")
+    form
+    |> form("#prompt-form", prompt: %{body: "Choose well."})
+    |> render_submit()
 
-    :ok = Session.set("secret-value")
-    :ok = Session.reject("secret-value", 429, "eBay returned 429")
-    refute popover?(conn, ~p"/")
+    assert Flipper.Prompts.body(prompt.slug) == {:ok, "Choose well."}
   end
 
   test "a pick on / with a rejected cookie queues the eBay update", %{conn: conn} do
@@ -114,17 +124,6 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     assert_enqueued(worker: UpdateEbayDraft, args: %{draft_id: draft.id})
   end
 
-  test "an empty / says to ask De Wet only while the cookie is needed", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-    assert has_element?(view, "h1#auto-cookie-needed", "Ask De Wet to refresh the cookie")
-
-    :ok = Session.set("secret-value")
-    refute has_element?(view, "#auto-cookie-needed")
-
-    :ok = Session.reject("secret-value", 429, "eBay returned 429")
-    assert has_element?(view, "#auto-cookie-needed")
-  end
-
   defp pending_pick do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=2")
     :ok = perform_job(FetchDraft, %{draft_id: draft.id})
@@ -134,13 +133,13 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     Drafts.get_draft!(draft.id)
   end
 
-  # The popover is its own LiveView in the root layout, outside each page's view.
-  defp popover?(conn, path) do
+  # The banner is its own LiveView in the root layout, outside each page's view.
+  defp banner?(conn, path) do
     conn
     |> get(path)
     |> html_response(200)
     |> LazyHTML.from_document()
-    |> LazyHTML.query("#ebay-cookie-popover")
+    |> LazyHTML.query("#ebay-cookie-banner")
     |> LazyHTML.to_tree() != []
   end
 end

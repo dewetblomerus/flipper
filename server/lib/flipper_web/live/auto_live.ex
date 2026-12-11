@@ -7,7 +7,6 @@ defmodule FlipperWeb.AutoLive do
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Decision
-  alias Flipper.Ebay.Session
 
   # A view per decision keeps clicks and form state from reaching the next one.
   @impl true
@@ -27,13 +26,6 @@ defmodule FlipperWeb.AutoLive do
               <.button navigate={~p"/drafts"}>Drafts</.button>
             </:actions>
           </.header>
-          <h1
-            :if={@cookie_needed?}
-            id="auto-cookie-needed"
-            class="py-12 text-center text-4xl font-bold text-balance sm:text-5xl"
-          >
-            Ask De Wet to refresh the cookie
-          </h1>
         </div>
       </Layouts.app>
     <% end %>
@@ -42,27 +34,16 @@ defmodule FlipperWeb.AutoLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket) do
-      Drafts.subscribe()
-      Session.subscribe()
-    end
+    if connected?(socket), do: Drafts.subscribe()
 
     socket = assign(socket, page_title: "Auto", decision: nil)
 
-    {:ok, socket |> assign_cookie_needed() |> advance()}
+    {:ok, advance(socket)}
   end
 
   @impl true
   def handle_info({event, _id}, socket) when event in [:draft_fetched, :draft_changed] do
     {:noreply, advance(socket)}
-  end
-
-  def handle_info(:ebay_session_changed, socket) do
-    {:noreply, assign_cookie_needed(socket)}
-  end
-
-  defp assign_cookie_needed(socket) do
-    assign(socket, :cookie_needed?, Session.status() != :ok)
   end
 
   # Keeps the shown decision while it is pending.
