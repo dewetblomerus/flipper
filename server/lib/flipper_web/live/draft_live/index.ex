@@ -3,6 +3,8 @@ defmodule FlipperWeb.DraftLive.Index do
 
   alias Flipper.Drafts
 
+  @flash_ms :timer.seconds(2)
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -83,6 +85,8 @@ defmodule FlipperWeb.DraftLive.Index do
     {:noreply, reload(socket)}
   end
 
+  def handle_info(:clear_info_flash, socket), do: {:noreply, clear_flash(socket, :info)}
+
   # Only a page that asked for a refresh reports how it went.
   defp report(%{assigns: %{refreshing: false}} = socket, _result), do: socket
 
@@ -90,8 +94,12 @@ defmodule FlipperWeb.DraftLive.Index do
     socket = assign(socket, :refreshing, false)
 
     case result do
-      :ok -> put_flash(socket, :info, "Drafts refreshed.")
-      {_failed, reason} -> put_flash(socket, :error, "Refresh failed: #{reason}")
+      :ok ->
+        Process.send_after(self(), :clear_info_flash, @flash_ms)
+        put_flash(socket, :info, "Drafts refreshed.")
+
+      {_failed, reason} ->
+        put_flash(socket, :error, "Refresh failed: #{reason}")
     end
   end
 

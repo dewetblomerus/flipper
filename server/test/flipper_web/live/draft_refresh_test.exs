@@ -51,6 +51,9 @@ defmodule FlipperWeb.DraftRefreshTest do
     assert html =~ "123456"
     assert html =~ "Drafts refreshed."
     assert has_element?(view, "#refresh-drafts:not([disabled])", "Refresh Drafts")
+
+    send(view.pid, :clear_info_flash)
+    refute render(view) =~ "Drafts refreshed."
   end
 
   test "shows why a refresh failed", %{conn: conn} do
