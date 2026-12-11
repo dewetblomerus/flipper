@@ -19,7 +19,7 @@ defmodule Flipper.Descriptions do
 
   @choose_prompt """
   You help list second-hand items on eBay. From the item's title, condition, and photo, \
-  choose the canned description that fits the item best. If no other description fits, choose New item.\
+  choose the canned description that fits the item best. If no other description fits, choose New!.\
   """
 
   def list_canned, do: Repo.all(from c in CannedDescription, order_by: c.title)

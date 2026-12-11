@@ -102,7 +102,7 @@ erDiagram
 - An approved draft sends `edited_path` to eBay only when `use_edited` is true.
 - A draft reaches `photos_taken` from `started` or `awaiting_sku` only with both photos and a SKU.
 - Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit.
-- Seeds add three canned descriptions, Cosmetics, Vintage towels, and New item, only when the table is empty. Seeds never overwrite.
+- Seeds add the seller's eBay description templates as canned descriptions, only when the table is empty. Seeds never overwrite.
 - `canned_descriptions.personalize_prompt` is the only prompt in the database.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.description` is the text saved to eBay. The pick writes it.
