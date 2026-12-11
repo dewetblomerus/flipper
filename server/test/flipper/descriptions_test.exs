@@ -11,6 +11,9 @@ defmodule Flipper.DescriptionsTest do
   alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.PersonalizeDescription
 
+  @goal "# Overall Goal & Directions\nThe personalization prompt."
+  @rules "# System Rules\nWrite in plain text, with no HTML, markdown, or emoji."
+
   setup do
     {:ok, towels} = Descriptions.create_canned(%{title: "Vintage towels", body: "Soft."})
     {:ok, new_item} = Descriptions.create_canned(%{title: "New item", body: "Brand new."})
@@ -176,7 +179,10 @@ defmodule Flipper.DescriptionsTest do
     assert :ok = Descriptions.personalize(draft.id, towels.id)
 
     assert_received {:request, system, facts}
-    assert system == "The personalization prompt.\n\nName the colors."
+
+    assert system ==
+             @goal <>
+               "\n\n# Product Category Specific Details\nName the colors.\n\n" <> @rules
 
     assert facts ==
              "Title: Vintage lamp\nCategory: Home > Towels\nMaterial: Cotton\nCanned description: Soft."
@@ -198,6 +204,25 @@ defmodule Flipper.DescriptionsTest do
     Repo.update_all(Oban.Job, set: [state: "discarded"])
     assert {:ok, %Draft{personalization_error: nil}} = Descriptions.retry(draft)
     assert_enqueued(worker: PersonalizeDescription, args: args)
+  end
+
+  test "personalization without its own prompt skips that heading and ends with the rules", %{
+    towels: towels
+  } do
+    draft = fetched_draft()
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
+    parent = self()
+
+    Req.Test.stub(Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(parent, {:system, Jason.decode!(body)["system"]})
+      Req.Test.json(conn, personalization("Blue cotton."))
+    end)
+
+    assert :ok = Descriptions.personalize(draft.id, towels.id)
+
+    assert_received {:system, system}
+    assert system == @goal <> "\n\n" <> @rules
   end
 
   test "html escapes the text and makes paragraphs" do

@@ -21,6 +21,9 @@ defmodule Flipper.Descriptions do
   # A draft's description can change until its photo pick.
   @open ~w(photos_taken photo_edits_drafted)
 
+  # Ends every personalization prompt, so no prompt has to carry it.
+  @personalize_rules "Write in plain text, with no HTML, markdown, or emoji."
+
   def list_canned, do: Repo.all(from c in CannedDescription, order_by: c.title)
 
   def get_canned!(id), do: Repo.get!(CannedDescription, id)
@@ -259,11 +262,15 @@ defmodule Flipper.Descriptions do
     PersonalizeDescription.new(%{draft_id: draft_id, canned_description_id: canned_id})
   end
 
-  defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own})
-       when own not in [nil, ""],
-       do: prompt <> "\n\n" <> own
-
-  defp personalize_prompt(prompt, _canned), do: prompt
+  defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own}) do
+    [
+      {"Overall Goal & Directions", prompt},
+      {"Product Category Specific Details", own},
+      {"System Rules", @personalize_rules}
+    ]
+    |> Enum.reject(fn {_heading, body} -> body in [nil, ""] end)
+    |> Enum.map_join("\n\n", fn {heading, body} -> "# #{heading}\n#{body}" end)
+  end
 
   defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)
 
