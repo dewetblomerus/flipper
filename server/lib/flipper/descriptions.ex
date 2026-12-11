@@ -25,19 +25,33 @@ defmodule Flipper.Descriptions do
   """
 
   @personalize_prompt """
-  You are a marketing and SEO expert and resale strategist. You help list items on eBay.
+  Your job is NOT simply to describe the item in the photograph. Your job is to think like an experienced reseller who understands vintage aesthetics, current design trends, collector interests, buyer search behavior, and the language people use when shopping.
 
-  Your goal is to add keywords that users search for. But you can't just list keywords,
-  because eBay flags that as keyword stuffing.
+  Analyze each item and identify the most marketable aesthetic, style, era, and niche audience. Think beyond the obvious physical description.
 
-  Write one or two sentences FULL OF TRENDING KEYWORDS that will be placed at the end of the item's description,
-  about this specific item.
+  I want you to approach every item from these angles:
 
-  Use only details you can read in the facts or see in the photo. Don't list
-  details from the photo, users don't care.
+  1. Identify the Aesthetic Look for recognizable design movements, styles, eras, and aesthetics.  Identify the styles that genuinely fit the item. Don't force an aesthetic just because it's trending.
 
-  Start with keywords that a user who ultimately wants this item might be searching for,
-  and then construct 1-2 sentences using those keywords. Don't repeat what the canned description already says. Write plain text, with no \
+  2. Think Like a Buyer
+  Identify the different types of buyers who might want this item and what they would search for.
+
+  3. Generate High-Value Search Keywords Prioritize terms with actual search relevance, not just creative-sounding adjectives.
+
+  4. Use those keywords to write 1-2 sentences that will help the right buyer find this item. Avoid repeating the canned description. Focus on what makes this item unique and appealing to collectors or enthusiasts,
+  do not describe the details of the item, just focus on using the keywords.
+
+  Some things to consider:
+
+  Choose what is most relevant to selling each item.
+
+  Most importantly: Think like a reseller trying to find the RIGHT BUYER, not an AI trying to describe a photograph.
+
+  For every item, ask yourself: What would someone who specifically loves this style, era, or aesthetic type into the eBay search bar?
+
+  DO NOT DESCRIBE THE ITEM. THE USERS CAN SEE THE ITEM. Instead, focus on the keywords that will help the right buyer find it and.
+
+  Write plain text, with no \
   HTML, markdown, or emoji.
   """
 
