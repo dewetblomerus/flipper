@@ -4,6 +4,7 @@ defmodule Flipper.Ebay.SellerHub.Client do
   Once eBay refuses the cookie, nothing is sent until a cookie is saved.
   """
 
+  alias Flipper.Descriptions
   alias Flipper.Ebay.SellerHub.DraftList
   alias Flipper.Ebay.SellerHub.OptionalFields
   alias Flipper.Ebay.Session
@@ -126,20 +127,24 @@ defmodule Flipper.Ebay.SellerHub.Client do
   end
 
   @doc """
-  Replaces the first photo and removes the named optional fields in one save. `:photo` is a
-  hosted URL, or nil to keep the photos. Removals are confirmed by reading the draft back.
+  Replaces the first photo, sets the description, and removes the named optional fields in
+  one save. `:photo` is a hosted URL, or nil to keep the photos. `:description` is plain
+  text, or nil to keep it. Removals and the description are confirmed by reading the draft back.
   """
   def update_draft(ebay_draft_id, changes, opts \\ [])
 
-  def update_draft(_ebay_draft_id, %{photo: nil, remove: []}, _opts), do: :ok
+  def update_draft(_ebay_draft_id, %{photo: nil, remove: [], description: nil}, _opts), do: :ok
 
-  def update_draft(ebay_draft_id, %{photo: photo, remove: names}, opts) do
+  def update_draft(ebay_draft_id, %{photo: photo, remove: names} = changes, opts) do
+    html = changes[:description] && Descriptions.html(changes[:description])
+
     with {:ok, cookie} <- signed_in_cookie(opts),
          {:ok, body} <- listing_page(ebay_draft_id, cookie, opts),
          {:ok, srt} <- draft_token(body),
          {:ok, fields} <- save_fields(body, photo, names),
+         fields = put_description(fields, html),
          :ok <- put_draft(ebay_draft_id, fields, srt, cookie, opts) do
-      confirm_removed(ebay_draft_id, names, cookie, opts)
+      confirm(ebay_draft_id, names, html, cookie, opts)
     end
   end
 
@@ -240,6 +245,10 @@ defmodule Flipper.Ebay.SellerHub.Client do
     end
   end
 
+  defp put_description(fields, nil), do: fields
+
+  defp put_description(fields, html), do: Map.put(fields, :description, html)
+
   defp save_fields(_body, nil, names), do: {:ok, OptionalFields.removal(names)}
 
   # `pictures` is the whole list, so the other photos are saved with the new first one.
@@ -285,18 +294,26 @@ defmodule Flipper.Ebay.SellerHub.Client do
   defp label(_value), do: nil
 
   # A success status does not prove a field changed.
-  defp confirm_removed(_ebay_draft_id, [], _cookie, _opts), do: :ok
+  defp confirm(_ebay_draft_id, [], nil, _cookie, _opts), do: :ok
 
-  defp confirm_removed(ebay_draft_id, names, cookie, opts) do
+  defp confirm(ebay_draft_id, names, html, cookie, opts) do
     with {:ok, body} <- listing_page(ebay_draft_id, cookie, opts),
          {:ok, modules} <- modules(body),
          {:ok, kept} <- OptionalFields.still_filled(modules, names) do
-      case kept do
-        [] -> :ok
-        _ -> {:error, "eBay draft kept #{Enum.map_join(kept, ", ", & &1.label)}"}
+      cond do
+        kept != [] ->
+          {:error, "eBay draft kept #{Enum.map_join(kept, ", ", & &1.label)}"}
+
+        html && description(modules) != html ->
+          {:error, "eBay draft did not save the description"}
+
+        true ->
+          :ok
       end
     end
   end
+
+  defp description(modules), do: get_in(modules, ["DESCRIPTION", "descriptionField", "value"])
 
   defp put_module(modules, name, _body, _start) when is_map_key(modules, name), do: modules
 

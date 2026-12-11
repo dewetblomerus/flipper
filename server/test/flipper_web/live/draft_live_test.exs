@@ -253,6 +253,48 @@ defmodule FlipperWeb.DraftLiveTest do
       assert has_element?(view, "#photo-#{photo.id}-original[disabled]")
     end
 
+    test "a person picks the description, and the pick needs one", %{conn: conn} do
+      {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=7")
+      {:ok, _view, _html} = live(conn, ~p"/drafts/#{draft}")
+      assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+      photo = hd(Drafts.get_draft!(draft.id).photos)
+      assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
+      {:ok, canned} = Flipper.Descriptions.create_canned(%{title: "Towels", body: "Soft."})
+      {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+
+      assert has_element?(view, "#description-status", "Choosing description")
+
+      view |> element("#photo-#{photo.id}-edited") |> render_click()
+      assert render(view) =~ "Choose a description first."
+
+      view
+      |> form("#description-form", draft: %{canned_description_id: canned.id})
+      |> render_change()
+
+      assert has_element?(view, "#description-body", "Soft.")
+      refute has_element?(view, "#description-status")
+
+      view |> element("#photo-#{photo.id}-edited") |> render_click()
+      assert Repo.get!(Draft, draft.id).description == "Soft."
+      refute has_element?(view, "#description-form")
+    end
+
+    test "a failed choice shows the error and retries", %{conn: conn} do
+      {_view, draft, _photo} = edited_view(conn, "7")
+
+      Repo.get!(Draft, draft.id)
+      |> Ecto.Changeset.change(canned_description_id: nil, description_error: "Claude refused")
+      |> Repo.update!()
+
+      Repo.update_all(Oban.Job, set: [state: "discarded"])
+      {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+      assert has_element?(view, "#description-error", "Claude refused")
+
+      view |> element("#retry-description") |> render_click()
+      refute has_element?(view, "#description-error")
+      assert_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
+    end
+
     test "picking the original approves it and the removals", %{conn: conn} do
       {view, draft, photo} = edited_view(conn, "22")
 
@@ -324,6 +366,7 @@ defmodule FlipperWeb.DraftLiveTest do
     assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
     photo = hd(Drafts.get_draft!(draft.id).photos)
     assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
+    Flipper.Describe.describe(draft)
     {view, draft, photo}
   end
 

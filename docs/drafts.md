@@ -26,9 +26,11 @@ Each read keeps every module as the draft's snapshot, with photos as URLs, repla
 
 Sell similar fills fields that can be wrong, so Flipper drafts their removal: each filled item specific eBay groups as Recommended or Additional, the subtitle, and the UPC. Required specifics, Brand, read-only specifics, and every other field stay. `/drafts/:id` lists the drafted removals below the photo.
 
-The person picks one side of the first photo. That pick is `photos.use_edited`, and it approves the photo and every drafted removal: the draft passes through `photo_edits_approved` and `field_removals_drafted` to `field_removals_approved`, and the pick and the edit are locked. A draft without a snapshot refuses the pick.
+`photos_taken` also starts one choice job, separate from the photo edit. It sends the choose prompt, the title, the snapshot's selected condition, the first original photo, and the canned description titles to Claude. The answer's schema allows only those titles. New item is the fallback. `/drafts/:id` shows the chosen description below the photo, with a select to change it. It shows Choosing description until a description is chosen, or the error with Retry. Claude's choice never replaces a person's.
 
-One Oban job then saves the Seller Hub draft in one request with the saved cookie. A picked edit is uploaded first and saved as the first photo. The approved fields are emptied. The job reads the draft back to confirm those fields are empty and moves it to `finished`. With the original picked and nothing to remove, it finishes without a request. `/drafts/:id` shows Updating the eBay draft, eBay draft updated, or the last error with Retry.
+The person picks one side of the first photo. That pick is `photos.use_edited`, and it approves the photo, the chosen description, and every drafted removal. A draft without a chosen description refuses the pick. The pick writes `drafts.description`, and the draft passes through `photo_edits_approved` and `field_removals_drafted` to `field_removals_approved`, and the pick and the edit are locked. A draft without a snapshot refuses the pick.
+
+One Oban job then saves the Seller Hub draft in one request with the saved cookie. A picked edit is uploaded first and saved as the first photo. The approved fields are emptied. The description is saved as HTML, a paragraph per blank-line-separated block. The job reads the draft back to confirm the fields are empty and the description is saved, and moves it to `finished`. With the original picked, nothing to remove, and no description, it finishes without a request. `/drafts/:id` shows Updating the eBay draft, eBay draft updated, or the last error with Retry.
 
 Each minute, an approved eBay update with no job left to run it gets an error, so Retry shows.
 
@@ -38,7 +40,7 @@ See [eBay draft API](ebay/README.md).
 
 Pasting an id that already exists opens that draft.
 
-`/drafts` lists each draft with its first photo, furthest state first, `finished` last, then oldest eBay listing, and updates as drafts change. Refresh Drafts queues an import as a person's read, taking over a waiting unattended one. One import job waits or runs at a time. The page shows Refreshing, then the result. `/drafts/new` pastes a URL. `/drafts/:id` opens one.
+`/drafts` lists each draft with its first photo, furthest state first, `finished` last, then oldest eBay listing, and updates as drafts change. Refresh Drafts queues an import as a person's read, taking over a waiting unattended one. One import job waits or runs at a time. The page shows Refreshing, then the result. `/drafts/new` pastes a URL. `/drafts/:id` opens one. `/descriptions` edits the canned descriptions.
 
 `/` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives, and Ask De Wet to refresh the cookie while the cookie is missing or rejected.
 
@@ -48,16 +50,6 @@ Pasting an id that already exists opens that draft.
 
 A published eBay listing is a `listings` row with `ebay_listing_id`. It references the draft. `ebay_listing_id` is a separate name from `ebay_draft_id`.
 
-## Description
-
-`photos_taken` also starts one choice job, separate from the photo edit. It sends the choose prompt, the title, the first original photo, and the canned description titles to the Anthropic API. The answer's schema allows only those titles. New item is the fallback.
-
-`/drafts/:id` shows the chosen description below the photo, with a select to change it. It shows Choosing description until the job finishes, or the error with Retry.
-
-The pick needs a chosen description. It writes `drafts.description` and approves it with the photo and the removals. The eBay save also sets the description, and the read-back confirms it.
-
-`/descriptions` edits the canned descriptions.
-
-### Personalization
+## Personalization
 
 A later job sends the personalize prompt, the chosen description's `personalize_prompt`, the title, the first photo, and the canned body. Its text becomes `drafts.description`, which the pick approves.

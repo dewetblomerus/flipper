@@ -169,6 +169,7 @@ defmodule Flipper.EditPhotoTest do
     assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
     [first, _second] = Drafts.get_draft!(draft.id).photos
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
+    Flipper.Describe.describe(draft)
     {draft, Repo.get!(Photo, first.id)}
   end
 

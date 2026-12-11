@@ -16,6 +16,9 @@ defmodule Flipper.Drafts.Draft do
     field :listed_at, :utc_datetime_usec
     field :approved_removals, {:array, :string}
     field :ebay_error, :string
+    field :description, :string
+    field :description_error, :string
+    belongs_to :canned_description, Flipper.Descriptions.CannedDescription
     has_many :photos, Flipper.Drafts.Photo
 
     timestamps(type: :utc_datetime_usec)

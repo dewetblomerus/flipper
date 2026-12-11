@@ -108,8 +108,9 @@ defmodule FlipperWeb.AutoLiveTest do
     Drafts.get_draft!(draft.id)
   end
 
-  defp edit(%{photos: [photo]}) do
+  defp edit(%{photos: [photo]} = draft) do
     :ok = perform_job(EditPhoto, %{photo_id: photo.id})
+    Flipper.Describe.describe(draft)
   end
 
   defp child_id(draft), do: "auto-photo_pick-#{draft.id}"

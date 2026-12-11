@@ -21,6 +21,7 @@ config :flipper, Oban,
   queues: [
     ebay_cookie_requests: [limit: 1, dispatch_cooldown: :timer.seconds(10)],
     photos: 2,
+    ai: 1,
     upkeep: 1
   ],
   cron: [

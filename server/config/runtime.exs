@@ -40,6 +40,15 @@ if config_env() != :test do
   config :flipper, :pushover,
     token: System.fetch_env!("PUSHOVER_TOKEN"),
     user: System.fetch_env!("PUSHOVER_USER")
+
+  config :flipper, :anthropic,
+    api_key:
+      System.get_env("ANTHROPIC_API_KEY") ||
+        raise("""
+        ANTHROPIC_API_KEY is not set. Flipper uses it to choose each draft's description.
+        Add it to mise.local.toml (see mise.local.toml.example), then start the server again.
+        Get a key at https://console.anthropic.com/settings/keys
+        """)
 end
 
 if config_env() == :dev do

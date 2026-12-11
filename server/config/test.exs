@@ -45,6 +45,10 @@ config :flipper,
   import_at_boot: false,
   extension_token: "test-extension-token"
 
+config :flipper, :anthropic,
+  api_key: "test-key",
+  req_options: [plug: {Req.Test, Flipper.Ai}, retry: false]
+
 # The app's own cookie alert sends to a fake Pushover.
 config :flipper, :pushover,
   token: "test-token",

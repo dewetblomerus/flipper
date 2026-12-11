@@ -6,6 +6,7 @@ defmodule Flipper.Drafts do
 
   import Ecto.Query
 
+  alias Flipper.Descriptions
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Photo
   alias Flipper.Drafts.Snapshot
@@ -78,7 +79,7 @@ defmodule Flipper.Drafts do
 
     Draft
     |> Repo.get!(id)
-    |> Repo.preload(photos: photos)
+    |> Repo.preload([:canned_description, photos: photos])
   end
 
   def get_photo!(id), do: Repo.get!(Photo, id)
@@ -216,7 +217,11 @@ defmodule Flipper.Drafts do
   """
   def update_on_ebay(%Draft{state: "field_removals_approved"} = draft) do
     with {:ok, photo} <- upload_edit(draft, first_photo(draft.id)),
-         changes = %{photo: picked_url(photo), remove: draft.approved_removals},
+         changes = %{
+           photo: picked_url(photo),
+           remove: draft.approved_removals,
+           description: draft.description
+         },
          :ok <- SellerHub.update_draft(draft.ebay_draft_id, changes),
          {:ok, _draft} <- finish_update(draft.id, photo) do
       broadcast_changed(draft.id)
@@ -494,6 +499,7 @@ defmodule Flipper.Drafts do
       case update_state(draft, "photos_taken") do
         {:ok, draft} ->
           enqueue_edits(draft)
+          {:ok, _job} = Descriptions.enqueue(draft)
           draft
 
         {:error, reason} ->
@@ -521,10 +527,11 @@ defmodule Flipper.Drafts do
     end)
   end
 
-  # The photo pick also approves every drafted removal.
+  # The photo pick also approves the chosen description and every drafted removal.
   defp approve(%Photo{} = photo, use_edited) do
     Repo.transaction(fn ->
-      with {:ok, draft} <- transition(lock_draft(photo.draft_id), :photo_edits_approved),
+      with {:ok, draft} <- described(lock_draft(photo.draft_id)),
+           {:ok, draft} <- transition(draft, :photo_edits_approved),
            {:ok, photo} <- update_photo(photo, use_edited: use_edited),
            {:ok, removals} <- drafted_removals(draft),
            {:ok, draft} <- transition(draft, :field_removals_drafted),
@@ -534,6 +541,13 @@ defmodule Flipper.Drafts do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp described(%Draft{canned_description_id: nil}), do: {:error, :no_description}
+
+  defp described(draft) do
+    draft = Repo.preload(draft, :canned_description)
+    update_draft(draft, description: Descriptions.compose(draft))
   end
 
   defp approve_field_removals(draft, names) do
@@ -770,7 +784,10 @@ defmodule Flipper.Drafts do
 
   defp safe_file(_path, _type), do: :error
 
-  defp broadcast_changed(draft_id) do
+  @doc """
+  Tells every page showing the draft that it changed.
+  """
+  def broadcast_changed(draft_id) do
     broadcast(draft_id, {:draft_changed, draft_id})
   end
 

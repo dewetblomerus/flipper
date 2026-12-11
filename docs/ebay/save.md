@@ -43,6 +43,7 @@ One request to the main route can change everything at once:
 | `subtitle` | String, 55 max | `""` |
 | `customLabel` | String, 50 max | `""` |
 | `itemConditionDescription` | String, 1000 max | `""` |
+| `description` | HTML, 500000 max | |
 | `universalProductCode` | String, with `"includeEBayProduct": false` | Name it in `removedFields`. `""` leaves it set. |
 
 The page also sends `"errorFieldFilters": ["universalProductCode"]` with a UPC.

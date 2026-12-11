@@ -31,6 +31,10 @@ defmodule FlipperWeb.Router do
     live "/drafts", DraftLive.Index, :index
     live "/drafts/new", DraftLive.Form, :new
     live "/drafts/:id", DraftLive.Show, :show
+
+    live "/descriptions", DescriptionLive.Index, :index
+    live "/descriptions/new", DescriptionLive.Form, :new
+    live "/descriptions/:id/edit", DescriptionLive.Form, :edit
   end
 
   scope "/" do

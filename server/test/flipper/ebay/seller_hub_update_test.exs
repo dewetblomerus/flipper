@@ -81,11 +81,31 @@ defmodule Flipper.Ebay.SellerHubUpdateTest do
   end
 
   test "update_draft with nothing to change makes no request" do
-    assert :ok = Client.update_draft("123", %{photo: nil, remove: []}, cookie: nil)
+    changes = %{photo: nil, remove: [], description: nil}
+    assert :ok = Client.update_draft("123", changes, cookie: nil)
   end
 
-  defp update(server, photo, names) do
-    changes = %{photo: photo, remove: names}
+  test "update_draft saves the description as HTML, and reads it back" do
+    html = "<p>Soft &amp; clean.</p><p>Ships fast.</p>"
+    server = draft_server([page(color: "Black"), page(color: "Black", description: html)])
+
+    assert :ok = update(server, nil, [], "Soft & clean.\n\nShips fast.")
+
+    assert_received {:put, _, _, body}
+    assert body["description"] == html
+    refute Map.has_key?(body, "pictures")
+    assert gets() == 2
+  end
+
+  test "update_draft fails when eBay keeps the old description" do
+    server = draft_server([page(color: "Black", description: "<p>Old.</p>")])
+
+    assert {:error, "eBay draft did not save the description"} =
+             update(server, nil, [], "New.")
+  end
+
+  defp update(server, photo, names, description \\ nil) do
+    changes = %{photo: photo, remove: names, description: description}
     Client.update_draft("123", changes, cookie: "session", plug: server)
   end
 
@@ -132,11 +152,21 @@ defmodule Flipper.Ebay.SellerHubUpdateTest do
         }
       ])
 
+    description =
+      case opts[:description] do
+        nil ->
+          ""
+
+        html ->
+          field = Jason.encode!(%{name: "description", value: html})
+          ~s("DESCRIPTION":{"_type":"DescriptionViewHelix","descriptionField":#{field}},)
+      end
+
     """
     <html>
       #{@tokens}
       <script>
-        window.model = {"TITLE":{"_type":"TextualDisplay","textSpans":[]},
+        window.model = {#{description}"TITLE":{"_type":"TextualDisplay","textSpans":[]},
           "ATTRIBUTES":{"_type":"AttributesViewHelix","attributeList":#{specifics}},
           "PHOTOS":{"_type":"PhotosViewHelix","epsData":{"uaes":"upload-token"},
             "photosInput":{"photos":[{"url":"https://i.ebayimg.com/one.jpg"},

@@ -189,6 +189,7 @@ defmodule Flipper.DraftsTest do
     assert :ok = perform_job(FetchDraft, %{draft_id: unsaved.id})
     [photo] = Drafts.get_draft!(unsaved.id).photos
     assert :ok = perform_job(EditPhoto, %{photo_id: photo.id})
+    Flipper.Describe.describe(unsaved)
     assert {:ok, _photo} = Drafts.choose_edit(Drafts.get_photo!(photo.id), true)
     assert {:error, _} = perform_job(UpdateEbayDraft, %{draft_id: unsaved.id}, attempt: 3)
 

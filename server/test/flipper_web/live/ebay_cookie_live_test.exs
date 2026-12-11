@@ -130,6 +130,7 @@ defmodule FlipperWeb.EbayCookieLiveTest do
     :ok = perform_job(FetchDraft, %{draft_id: draft.id})
     %{photos: [photo]} = Drafts.get_draft!(draft.id)
     :ok = perform_job(EditPhoto, %{photo_id: photo.id})
+    Flipper.Describe.describe(draft)
     Drafts.get_draft!(draft.id)
   end
 

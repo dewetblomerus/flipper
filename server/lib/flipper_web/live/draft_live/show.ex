@@ -1,6 +1,7 @@
 defmodule FlipperWeb.DraftLive.Show do
   use FlipperWeb, :live_view
 
+  alias Flipper.Descriptions
   alias Flipper.Drafts
 
   # The photo pick is locked from its approval on.
@@ -139,6 +140,45 @@ defmodule FlipperWeb.DraftLive.Show do
       </div>
 
       <section
+        :if={@draft.photos != []}
+        id="description"
+        class="mt-8 space-y-3 rounded-xl border border-base-300 p-4"
+      >
+        <h2 class="text-lg font-semibold">Description</h2>
+        <.form
+          :if={not approved?(@draft)}
+          for={@description_form}
+          id="description-form"
+          phx-change="pick_description"
+        >
+          <.input
+            field={@description_form[:canned_description_id]}
+            type="select"
+            label="Canned description"
+            prompt="Choose a description"
+            options={Enum.map(@canned, &{&1.title, &1.id})}
+          />
+        </.form>
+        <p
+          :if={is_nil(@draft.canned_description_id) and is_nil(@draft.description_error)}
+          id="description-status"
+          class="flex items-center gap-2 text-sm"
+        >
+          <.icon name="hero-arrow-path" class="size-4 motion-safe:animate-spin" />
+          Choosing description
+        </p>
+        <div :if={@draft.description_error} class="flex items-center gap-4">
+          <p id="description-error" class="text-sm">
+            Choosing a description failed: {@draft.description_error}
+          </p>
+          <.button id="retry-description" phx-click="retry_description">Retry</.button>
+        </div>
+        <p :if={description(@draft)} id="description-body" class="whitespace-pre-line text-sm">
+          {description(@draft)}
+        </p>
+      </section>
+
+      <section
         :if={@draft.photos != [] and @removals != []}
         id="field-removals"
         class="mt-8 space-y-3 rounded-xl border border-base-300 p-4"
@@ -169,7 +209,36 @@ defmodule FlipperWeb.DraftLive.Show do
      socket
      |> assign(:page_title, "Show Draft")
      |> assign(:refreshing, false)
+     |> assign(:canned, Descriptions.list_canned())
      |> assign_draft(draft)}
+  end
+
+  @impl true
+  def handle_event("pick_description", %{"draft" => %{"canned_description_id" => id}}, socket)
+      when id != "" do
+    case Descriptions.pick(socket.assigns.draft, id) do
+      {:ok, _draft} ->
+        {:noreply, reload(socket)}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not change the description.")}
+    end
+  end
+
+  def handle_event("pick_description", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("retry_description", _params, socket) do
+    case Descriptions.retry(socket.assigns.draft) do
+      {:ok, _draft} ->
+        {:noreply, reload(socket)}
+
+      {:error, :job_already_queued} ->
+        {:noreply, put_flash(socket, :error, "The last attempt is still finishing. Try again.")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Nothing to retry.")}
+    end
   end
 
   @impl true
@@ -266,8 +335,16 @@ defmodule FlipperWeb.DraftLive.Show do
   defp ebay_status(%{state: "finished"}), do: "eBay draft updated."
   defp ebay_status(_draft), do: nil
 
+  # The approved text, or the chosen body until then.
+  defp description(%{description: text}) when is_binary(text), do: text
+  defp description(%{canned_description: %{body: body}}), do: body
+  defp description(_draft), do: nil
+
   defp assign_draft(socket, draft) do
+    form = to_form(%{"canned_description_id" => draft.canned_description_id}, as: :draft)
+
     socket
+    |> assign(:description_form, form)
     |> assign(:removals, removals(draft))
     |> assign(:draft, draft)
   end
@@ -288,6 +365,9 @@ defmodule FlipperWeb.DraftLive.Show do
 
       {:error, :not_edited} ->
         {:noreply, put_flash(socket, :error, "That photo is still editing.")}
+
+      {:error, :no_description} ->
+        {:noreply, put_flash(socket, :error, "Choose a description first.")}
 
       {:error, :invalid_transition} ->
         {:noreply, put_flash(socket, :error, "That choice is already approved.")}

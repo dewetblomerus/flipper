@@ -1,0 +1,73 @@
+defmodule Flipper.AiTest do
+  use ExUnit.Case, async: true
+
+  alias Flipper.Ai
+
+  @titles ["Cosmetics", "New item"]
+  @facts [{"Title", "Lipstick"}, {"Condition", "New"}]
+
+  setup do
+    path = Path.join(System.tmp_dir!(), "ai-test-#{System.unique_integer([:positive])}.jpg")
+    File.write!(path, "jpeg-bytes")
+    on_exit(fn -> File.rm(path) end)
+    %{photo: {path, "image/jpeg"}}
+  end
+
+  test "sends the title, the photo, and a schema that allows only the titles", %{photo: photo} do
+    parent = self()
+
+    Req.Test.stub(Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(parent, {:request, conn, Jason.decode!(body)})
+      Req.Test.json(conn, answer(~s({"title":"Cosmetics"})))
+    end)
+
+    assert {:ok, "Cosmetics"} = Ai.choose("Choose one.", @facts, photo, @titles)
+
+    assert_received {:request, conn, body}
+    assert conn.host == "api.anthropic.com"
+    assert conn.request_path == "/v1/messages"
+    assert Plug.Conn.get_req_header(conn, "x-api-key") == ["test-key"]
+    assert Plug.Conn.get_req_header(conn, "anthropic-version") == ["2026-10-21"]
+
+    assert body["model"] == "claude-opus-5-5"
+    assert body["system"] == "Choose one."
+    assert body["output_config"]["effort"] == "low"
+    assert body["output_config"]["format"]["schema"]["properties"]["title"]["enum"] == @titles
+
+    assert [image, %{"type" => "text", "text" => "Title: Lipstick\nCondition: New"}] =
+             hd(body["messages"])["content"]
+
+    assert image["source"] == %{
+             "type" => "base64",
+             "media_type" => "image/jpeg",
+             "data" => Base.encode64("jpeg-bytes")
+           }
+  end
+
+  test "returns a refusal", %{photo: photo} do
+    Req.Test.stub(Ai, &Req.Test.json(&1, %{"stop_reason" => "refusal", "content" => []}))
+
+    assert {:error, "Claude refused"} = Ai.choose("Choose one.", @facts, photo, @titles)
+  end
+
+  test "returns the error Claude answers with", %{photo: photo} do
+    Req.Test.stub(Ai, fn conn ->
+      conn
+      |> Plug.Conn.put_status(400)
+      |> Req.Test.json(%{"error" => %{"message" => "bad request"}})
+    end)
+
+    assert {:error, "Claude returned 400: bad request"} =
+             Ai.choose("Choose one.", @facts, photo, @titles)
+  end
+
+  test "refuses a photo type Claude can't read", %{photo: {path, _type}} do
+    assert {:error, "Claude can't read image/heic photos"} =
+             Ai.choose("Choose one.", @facts, {path, "image/heic"}, @titles)
+  end
+
+  defp answer(text) do
+    %{"stop_reason" => "end_turn", "content" => [%{"type" => "text", "text" => text}]}
+  end
+end
