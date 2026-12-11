@@ -89,3 +89,33 @@ erDiagram
 - An approved draft sends `edited_path` to eBay only when `use_edited` is true.
 - A draft reaches `photos_taken` from `started` or `awaiting_sku` only with both photos and a SKU.
 - Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit.
+
+# To-do
+
+## Descriptions
+
+```mermaid
+erDiagram
+    canned_descriptions ||--o{ drafts : "chosen for"
+
+    drafts {
+        bigint canned_description_id FK
+        text description
+        string description_error
+    }
+
+    canned_descriptions {
+        bigint id PK
+        string title UK "not null"
+        text body "not null"
+        text personalize_prompt
+        datetime inserted_at
+        datetime updated_at
+    }
+```
+
+- Seeds add three canned descriptions, Cosmetics, Vintage towels, and New item, only when the table is empty. Seeds never overwrite.
+- `canned_descriptions.personalize_prompt` is the only prompt in the database. It follows the personalize prompt in code.
+- `drafts.canned_description_id` holds the AI's choice or a person's change. Deleting the canned description sets it to null.
+- `drafts.description` is the text saved to eBay. The pick writes it.
+- `drafts.description_error` is the last failed choice. Retry clears it.

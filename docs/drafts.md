@@ -47,3 +47,17 @@ Pasting an id that already exists opens that draft.
 ## Published listing
 
 A published eBay listing is a `listings` row with `ebay_listing_id`. It references the draft. `ebay_listing_id` is a separate name from `ebay_draft_id`.
+
+## Description
+
+`photos_taken` also starts one choice job, separate from the photo edit. It sends the choose prompt, the title, the first original photo, and the canned description titles to the Anthropic API. The answer's schema allows only those titles. New item is the fallback.
+
+`/drafts/:id` shows the chosen description below the photo, with a select to change it. It shows Choosing description until the job finishes, or the error with Retry.
+
+The pick needs a chosen description. It writes `drafts.description` and approves it with the photo and the removals. The eBay save also sets the description, and the read-back confirms it.
+
+`/descriptions` edits the canned descriptions.
+
+### Personalization
+
+A later job sends the personalize prompt, the chosen description's `personalize_prompt`, the title, the first photo, and the canned body. Its text becomes `drafts.description`, which the pick approves.

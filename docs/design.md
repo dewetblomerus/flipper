@@ -24,3 +24,10 @@
 ## Permissions
 
 A permission limits which human step a user can perform. An outsourced worker receives only that step.
+
+## Descriptions
+
+- Canned descriptions live in the database so a person can edit them, each with its own personalize prompt. Seeds fill an empty table.
+- The choose and personalize prompts live in code, one place each.
+- The AI answers in a JSON schema, so a choice is always an existing canned title.
+- One function builds `drafts.description` from the draft. Personalization, or a sentence appended to the body, changes only that function and its job.
