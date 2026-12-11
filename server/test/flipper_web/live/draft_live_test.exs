@@ -272,10 +272,17 @@ defmodule FlipperWeb.DraftLiveTest do
       |> render_change()
 
       assert has_element?(view, "#description-body", "Soft.")
+      assert has_element?(view, "#description-status", "Personalizing")
+
+      view |> element("#photo-#{photo.id}-edited") |> render_click()
+      assert render(view) =~ "Still personalizing the description."
+
+      Flipper.Describe.personalize(draft, canned.id)
+      assert has_element?(view, "#description-body", "A test personalization.")
       refute has_element?(view, "#description-status")
 
       view |> element("#photo-#{photo.id}-edited") |> render_click()
-      assert Repo.get!(Draft, draft.id).description == "Soft."
+      assert Repo.get!(Draft, draft.id).description == "Soft.\n\nA test personalization."
       refute has_element?(view, "#description-form")
     end
 
@@ -293,6 +300,27 @@ defmodule FlipperWeb.DraftLiveTest do
       view |> element("#retry-description") |> render_click()
       refute has_element?(view, "#description-error")
       assert_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
+    end
+
+    test "a failed personalization shows the error and retries", %{conn: conn} do
+      {_view, draft, _photo} = edited_view(conn, "7")
+      canned_id = Repo.get!(Draft, draft.id).canned_description_id
+
+      Repo.get!(Draft, draft.id)
+      |> Ecto.Changeset.change(personalization: nil, personalization_error: "Claude refused")
+      |> Repo.update!()
+
+      Repo.update_all(Oban.Job, set: [state: "discarded"])
+      {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+      assert has_element?(view, "#description-error", "Personalizing failed: Claude refused")
+
+      view |> element("#retry-description") |> render_click()
+      assert has_element?(view, "#description-status", "Personalizing")
+
+      assert_enqueued(
+        worker: Flipper.Workers.PersonalizeDescription,
+        args: %{draft_id: draft.id, canned_description_id: canned_id}
+      )
     end
 
     test "picking the original approves it and the removals", %{conn: conn} do

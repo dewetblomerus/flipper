@@ -18,6 +18,8 @@ defmodule Flipper.Drafts.Draft do
     field :ebay_error, :string
     field :description, :string
     field :description_error, :string
+    field :personalization, :string
+    field :personalization_error, :string
     belongs_to :canned_description, Flipper.Descriptions.CannedDescription
     has_many :photos, Flipper.Drafts.Photo
 

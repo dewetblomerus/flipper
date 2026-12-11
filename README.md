@@ -13,7 +13,7 @@ An approval step sits between the processed photo and any write to eBay. Nothing
 1. `started` — the draft exists
 2. `awaiting_sku` — the Seller Hub draft was read without both photos and a SKU
 3. `photos_taken` — raw photos are available
-4. `photo_edits_drafted` — automatic edits are ready for review
+4. `photo_edits_drafted` — the photo edit and the description are ready for review
 5. `photo_edits_approved` — the photo pick is approved
 6. `field_removals_drafted` — the optional fields are drafted for removal
 7. `field_removals_approved` — the eBay update is approved

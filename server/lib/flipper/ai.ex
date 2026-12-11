@@ -1,7 +1,7 @@
 defmodule Flipper.Ai do
   @moduledoc """
-  Asks Claude to choose one of a list of titles for a draft, from facts about it and a photo.
-  The answer's JSON schema allows only those titles.
+  Asks Claude about a draft, from facts about it and a photo. Each answer follows a JSON
+  schema.
   """
 
   @url "https://api.anthropic.com/v1/messages"
@@ -9,18 +9,53 @@ defmodule Flipper.Ai do
   @image_types ~w(image/jpeg image/png image/gif image/webp)
 
   @doc """
-  `facts` is a list of `{label, value}`, sent as one line each. Returns `{:ok, title}`, one of
-  `titles`, or `{:error, message}`.
+  Chooses one of `titles`. `facts` is a list of `{label, value}`, sent as one line each.
+  Returns `{:ok, title}` or `{:error, message}`.
   """
-  def choose(prompt, facts, {path, content_type}, titles) do
-    with {:ok, image} <- image_block(path, content_type),
-         {:ok, body} <- request(choose_body(prompt, facts, image, titles)),
-         {:ok, %{"title" => choice}} <- answer(body) do
+  def choose(prompt, facts, photo, titles) do
+    schema = object(title: %{type: "string", enum: titles})
+
+    with {:ok, %{"title" => choice}} <- ask(prompt, facts, photo, schema, "low") do
       if choice in titles, do: {:ok, choice}, else: {:error, "Claude chose #{inspect(choice)}"}
     end
   end
 
-  defp choose_body(prompt, facts, image, titles) do
+  @doc """
+  Writes the sentences that personalize a description. Returns `{:ok, text}` or
+  `{:error, message}`.
+  """
+  def personalize(prompt, facts, photo) do
+    schema = object(personalization: %{type: "string"})
+
+    case ask(prompt, facts, photo, schema, "medium") do
+      {:ok, %{"personalization" => text}} when is_binary(text) and text != "" ->
+        {:ok, String.trim(text)}
+
+      {:ok, _answer} ->
+        {:error, "Claude wrote no personalization"}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp object(properties) do
+    %{
+      type: "object",
+      properties: Map.new(properties),
+      required: Enum.map(properties, fn {name, _type} -> to_string(name) end),
+      additionalProperties: false
+    }
+  end
+
+  defp ask(prompt, facts, {path, content_type}, schema, effort) do
+    with {:ok, image} <- image_block(path, content_type),
+         {:ok, body} <- request(body(prompt, facts, image, schema, effort)) do
+      answer(body)
+    end
+  end
+
+  defp body(prompt, facts, image, schema, effort) do
     text = Enum.map_join(facts, "\n", fn {label, value} -> "#{label}: #{value}" end)
 
     %{
@@ -28,18 +63,7 @@ defmodule Flipper.Ai do
       max_tokens: 4000,
       fallbacks: "default",
       system: prompt,
-      output_config: %{
-        effort: "low",
-        format: %{
-          type: "json_schema",
-          schema: %{
-            type: "object",
-            properties: %{title: %{type: "string", enum: titles}},
-            required: ["title"],
-            additionalProperties: false
-          }
-        }
-      },
+      output_config: %{effort: effort, format: %{type: "json_schema", schema: schema}},
       messages: [
         %{role: "user", content: [image, %{type: "text", text: text}]}
       ]

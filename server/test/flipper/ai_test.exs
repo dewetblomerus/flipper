@@ -45,6 +45,33 @@ defmodule Flipper.AiTest do
            }
   end
 
+  test "personalize sends a text schema and returns the trimmed text", %{photo: photo} do
+    parent = self()
+
+    Req.Test.stub(Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(parent, {:request, Jason.decode!(body)})
+      Req.Test.json(conn, answer(~s({"personalization":" Red, unopened. "})))
+    end)
+
+    assert {:ok, "Red, unopened."} = Ai.personalize("Personalize.", @facts, photo)
+
+    assert_received {:request, body}
+    assert body["system"] == "Personalize."
+    assert body["output_config"]["effort"] == "medium"
+
+    assert body["output_config"]["format"]["schema"]["properties"] == %{
+             "personalization" => %{"type" => "string"}
+           }
+  end
+
+  test "personalize refuses empty text", %{photo: photo} do
+    Req.Test.stub(Ai, &Req.Test.json(&1, answer(~s({"personalization":""}))))
+
+    assert {:error, "Claude wrote no personalization"} =
+             Ai.personalize("Personalize.", @facts, photo)
+  end
+
   test "returns a refusal", %{photo: photo} do
     Req.Test.stub(Ai, &Req.Test.json(&1, %{"stop_reason" => "refusal", "content" => []}))
 

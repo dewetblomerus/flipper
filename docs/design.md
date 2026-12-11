@@ -14,13 +14,13 @@
 - The photo pick also approves the chosen description and every drafted field removal.
 - One job saves the photo, the description, and the field removals to eBay in one request.
 - Canned descriptions live in the database so a person can edit them. Seeds fill an empty table.
-- The choose prompt lives in code, in one place.
+- The choose and personalize prompts live in code, in one place.
 - Claude answers in a JSON schema, so a choice is always an existing canned title.
-- `Descriptions.compose/1` alone builds `drafts.description` from the draft.
+- `Descriptions.compose/1` alone builds `drafts.description`: the canned body, then Claude's personalization.
 - Every request that carries the eBay cookie, anywhere in the application, goes through the `ebay_cookie_requests` Oban queue. It has a limit of 1 per node.
 - `ebay_cookie_requests` has a jittered 10s dispatch cooldown, so its jobs start at least 5s apart.
 - Writes to eBay run first, then a person's reads, then unattended reads.
-- The automated steps are the drafts import, the photo edit, the description choice, and the field removals. Further automations are new states and jobs.
+- The automated steps are the drafts import, the photo edit, the description choice, its personalization, and the field removals. Further automations are new states and jobs.
 - Single household, and strictly single tenant. One database is the whole business. A multi-tenant SaaS is a rewrite on a fresh database.
 
 # To-do

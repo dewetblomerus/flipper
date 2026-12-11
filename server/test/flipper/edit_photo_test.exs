@@ -9,9 +9,12 @@ defmodule Flipper.EditPhotoTest do
   alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.FetchDraft
 
-  test "the first photo is cropped and finishes the draft" do
+  test "the first photo is cropped, and the draft waits for its description" do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
     assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+
+    assert [_] =
+             all_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
 
     draft = Drafts.get_draft!(draft.id)
     assert draft.state == "photos_taken"
@@ -26,7 +29,9 @@ defmodule Flipper.EditPhotoTest do
 
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
     assert_received {:photo_cropped, _}
+    assert Drafts.get_draft!(draft.id).state == "photos_taken"
 
+    Flipper.Describe.describe(draft)
     draft = Drafts.get_draft!(draft.id)
     assert draft.state == "photo_edits_drafted"
     assert File.read!(first.original_path) == original
@@ -65,16 +70,18 @@ defmodule Flipper.EditPhotoTest do
     |> Repo.update!()
 
     assert Drafts.get_draft!(draft.id).state == "photos_taken"
+    Flipper.Describe.describe(draft)
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
     refute_received {:photo_cropped, _}
     assert Drafts.get_draft!(draft.id).state == "photo_edits_drafted"
   end
 
-  test "redo edit clears the first crop and enqueues that job again" do
+  test "redo edit clears the first crop and the AI steps, and enqueues them again" do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
     assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
 
     [first, second] = Drafts.get_draft!(draft.id).photos
+    Flipper.Describe.describe(draft)
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
     assert Drafts.get_draft!(draft.id).state == "photo_edits_drafted"
     assert :ok = Drafts.brighten_edit(draft, 1)
@@ -85,10 +92,16 @@ defmodule Flipper.EditPhotoTest do
     draft = Drafts.get_draft!(draft.id)
     assert draft.state == "photos_taken"
     assert Enum.all?(draft.photos, &is_nil(&1.edited_path))
+    assert %{canned_description_id: nil, personalization: nil} = draft
     assert [_] = all_enqueued(worker: EditPhoto, args: %{photo_id: first.id})
     assert [] = all_enqueued(worker: EditPhoto, args: %{photo_id: second.id})
 
+    assert [_] =
+             all_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
+
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
+    assert Drafts.get_draft!(draft.id).state == "photos_taken"
+    Flipper.Describe.describe(draft)
     assert Drafts.get_draft!(draft.id).state == "photo_edits_drafted"
     assert Repo.get!(Photo, second.id).edited_path == nil
     assert File.read!(Repo.get!(Photo, first.id).edited_path) == "1.jpg 1 2 3 4 110 0"
@@ -102,6 +115,7 @@ defmodule Flipper.EditPhotoTest do
 
     assert {:error, :invalid_transition} = Drafts.rotate_edit(draft, 90)
 
+    Flipper.Describe.describe(draft)
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
     before = Repo.get!(Photo, first.id)
 

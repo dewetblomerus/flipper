@@ -53,7 +53,7 @@ defmodule Flipper.UpdateEbayDraftTest do
     draft = Repo.get!(Draft, draft.id)
     assert draft.state == "field_removals_approved"
     assert draft.approved_removals == @removals
-    assert draft.description == "A test description."
+    assert draft.description == Flipper.Describe.description()
 
     assert [%{queue: "ebay_cookie_requests", priority: 0}] =
              all_enqueued(worker: UpdateEbayDraft)
@@ -71,7 +71,9 @@ defmodule Flipper.UpdateEbayDraftTest do
     assert path == Path.expand(photo.edited_path)
 
     assert_received {:ebay_draft_updated, "22",
-                     %{photo: @new_url, remove: @removals, description: "A test description."}}
+                     %{photo: @new_url, remove: @removals, description: description}}
+
+    assert description == Flipper.Describe.description()
 
     photo = Repo.get!(Photo, photo.id)
     assert photo.edited_ebay_url == @new_url

@@ -33,6 +33,8 @@ erDiagram
         bigint canned_description_id FK
         text description
         string description_error
+        string personalization
+        string personalization_error
         datetime inserted_at
         datetime updated_at
     }
@@ -101,15 +103,11 @@ erDiagram
 - `edited_ebay_url` is the eBay-hosted copy of the approved edit. `replaced_on_ebay_at` is when the Seller Hub draft saved it as the first photo.
 - An approved draft sends `edited_path` to eBay only when `use_edited` is true.
 - A draft reaches `photos_taken` from `started` or `awaiting_sku` only with both photos and a SKU.
-- Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit.
+- Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit and the description is chosen and personalized.
 - Seeds add the seller's eBay description templates as canned descriptions, only when the table is empty. Seeds never overwrite.
-- `canned_descriptions.personalize_prompt` is the only prompt in the database.
+- `canned_descriptions.personalize_prompt` is the only prompt in the database. It follows the personalize prompt in code.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.description` is the text saved to eBay. The pick writes it.
 - `drafts.description_error` is the last failed choice. Retry clears it.
-
-# To-do
-
-## Personalization
-
-`canned_descriptions.personalize_prompt` follows the personalize prompt in code.
+- `drafts.personalization` is Claude's sentences for the chosen description. A new description clears it.
+- `drafts.personalization_error` is the last failed personalization. Retry clears it.

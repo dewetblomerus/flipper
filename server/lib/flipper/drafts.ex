@@ -157,7 +157,7 @@ defmodule Flipper.Drafts do
   def edit_photo(%Photo{} = photo) do
     if first_photo?(photo) do
       with :ok <- write_edit(photo),
-           :ok <- finish_draft(photo.draft_id) do
+           :ok <- advance(photo.draft_id) do
         broadcast_changed(photo.draft_id)
         :ok
       end
@@ -544,6 +544,7 @@ defmodule Flipper.Drafts do
   end
 
   defp described(%Draft{canned_description_id: nil}), do: {:error, :no_description}
+  defp described(%Draft{personalization: nil}), do: {:error, :personalizing}
 
   defp described(draft) do
     draft = Repo.preload(draft, :canned_description)
@@ -624,10 +625,13 @@ defmodule Flipper.Drafts do
     Repo.one!(from d in Draft, where: d.id == ^id, lock: "FOR UPDATE")
   end
 
+  # Redo also starts every AI step again.
   defp clear_first_edit(draft, %Photo{edited_path: path} = photo) when is_binary(path) do
     clear_edit(photo)
+    {:ok, draft} = update_draft(draft, Descriptions.cleared())
     draft = return_to_photos_taken(draft)
     insert_edit_jobs([photo.id])
+    {:ok, _job} = Descriptions.enqueue(draft)
     draft
   end
 
@@ -722,26 +726,33 @@ defmodule Flipper.Drafts do
     end
   end
 
-  defp finish_draft(draft_id) do
+  @doc """
+  Moves the draft to review once the first photo has an edit and its description is chosen
+  and personalized.
+  """
+  def advance(draft_id) do
     draft_id
-    |> lock_and_finish()
+    |> lock_and_advance()
     |> case do
       {:ok, :ok} -> :ok
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp lock_and_finish(draft_id) do
+  defp lock_and_advance(draft_id) do
     Repo.transaction(fn ->
       draft = lock_draft(draft_id)
 
-      if edits_pending?(draft_id) do
+      if edits_pending?(draft_id) or not described?(draft) do
         :ok
       else
         finish_transition(draft)
       end
     end)
   end
+
+  defp described?(%Draft{canned_description_id: id, personalization: text}),
+    do: not is_nil(id) and is_binary(text)
 
   defp edits_pending?(draft_id) do
     case first_photo(draft_id) do

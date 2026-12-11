@@ -8,6 +8,7 @@ defmodule Flipper.DescriptionsTest do
   alias Flipper.Drafts.Draft
   alias Flipper.Workers.ChooseDescription
   alias Flipper.Workers.FetchDraft
+  alias Flipper.Workers.PersonalizeDescription
 
   setup do
     {:ok, towels} = Descriptions.create_canned(%{title: "Vintage towels", body: "Soft."})
@@ -82,7 +83,7 @@ defmodule Flipper.DescriptionsTest do
     assert_enqueued(worker: ChooseDescription, args: %{draft_id: draft.id})
   end
 
-  test "the pick needs a description, and writes it", %{towels: towels} do
+  test "the draft waits for its personalization, and the pick writes both", %{towels: towels} do
     draft = fetched_draft()
     [photo] = Drafts.get_draft!(draft.id).photos
     :ok = perform_job(Flipper.Workers.EditPhoto, %{photo_id: photo.id})
@@ -91,11 +92,103 @@ defmodule Flipper.DescriptionsTest do
     assert {:error, :no_description} = Drafts.choose_edit(photo, true)
 
     {:ok, _draft} = Descriptions.pick(draft, towels.id)
+    assert_enqueued(worker: PersonalizeDescription, args: %{canned_description_id: towels.id})
+    assert {:error, :personalizing} = Drafts.choose_edit(photo, true)
+    assert Repo.get!(Draft, draft.id).state == "photos_taken"
+
+    Req.Test.stub(Ai, &Req.Test.json(&1, personalization("Faded blue stripes.")))
+
+    assert :ok =
+             perform_job(PersonalizeDescription, %{
+               draft_id: draft.id,
+               canned_description_id: towels.id
+             })
+
+    assert Repo.get!(Draft, draft.id).state == "photo_edits_drafted"
     assert {:ok, _photo} = Drafts.choose_edit(photo, true)
 
     draft = Repo.get!(Draft, draft.id)
-    assert draft.description == "Soft."
+    assert draft.description == "Soft.\n\nFaded blue stripes."
     assert {:error, :invalid_transition} = Descriptions.pick(draft, towels.id)
+  end
+
+  test "Claude's choice queues its personalization", %{towels: towels} do
+    draft = fetched_draft()
+    Req.Test.stub(Ai, &Req.Test.json(&1, answer("Vintage towels")))
+
+    assert :ok = perform_job(ChooseDescription, %{draft_id: draft.id})
+
+    assert_enqueued(
+      worker: PersonalizeDescription,
+      args: %{draft_id: draft.id, canned_description_id: towels.id}
+    )
+  end
+
+  test "a personalization for a replaced description is dropped", %{
+    towels: towels,
+    new_item: new_item
+  } do
+    draft = fetched_draft()
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
+    {:ok, _draft} = Descriptions.pick(draft, new_item.id)
+
+    assert :ok = Descriptions.personalize(draft.id, towels.id)
+    assert %Draft{personalization: nil} = Repo.get!(Draft, draft.id)
+  end
+
+  test "personalization sends the snapshot's facts and the description's own prompt", %{
+    towels: towels
+  } do
+    draft = fetched_draft()
+    {:ok, _canned} = Descriptions.update_canned(towels, %{personalize_prompt: "Name the colors."})
+
+    put_modules(draft, %{
+      "CATEGORY" => %{"primaryCategory" => %{"name" => "categoryId", "value" => "Home > Towels"}},
+      "ATTRIBUTES" => %{
+        "attributeList" => [
+          %{"name" => "attributes.Material", "groups" => ["REQUIRED"], "value" => ["Cotton"]},
+          %{"name" => "attributes.Size", "groups" => ["REQUIRED"], "value" => []},
+          %{"name" => "attributes.Color", "groups" => ["RECOMMENDED"], "value" => ["Blue"]}
+        ]
+      }
+    })
+
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
+    parent = self()
+
+    Req.Test.stub(Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(body)
+      [_image, text] = hd(body["messages"])["content"]
+      send(parent, {:request, body["system"], text["text"]})
+      Req.Test.json(conn, personalization("Blue cotton."))
+    end)
+
+    assert :ok = Descriptions.personalize(draft.id, towels.id)
+
+    assert_received {:request, system, facts}
+    assert String.ends_with?(system, "\n\nName the colors.")
+
+    assert facts ==
+             "Title: Vintage lamp\nCategory: Home > Towels\nMaterial: Cotton\nCanned description: Soft."
+  end
+
+  test "a failed personalization records its error, and retry queues it again", %{
+    towels: towels
+  } do
+    draft = fetched_draft()
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
+    Req.Test.stub(Ai, &Req.Test.json(&1, %{"stop_reason" => "refusal", "content" => []}))
+
+    args = %{draft_id: draft.id, canned_description_id: towels.id}
+    assert {:error, "Claude refused"} = perform_job(PersonalizeDescription, args, attempt: 3)
+
+    draft = Repo.get!(Draft, draft.id)
+    assert draft.personalization_error == "Claude refused"
+
+    Repo.update_all(Oban.Job, set: [state: "discarded"])
+    assert {:ok, %Draft{personalization_error: nil}} = Descriptions.retry(draft)
+    assert_enqueued(worker: PersonalizeDescription, args: args)
   end
 
   test "html escapes the text and makes paragraphs" do
@@ -112,6 +205,21 @@ defmodule Flipper.DescriptionsTest do
     {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=7")
     :ok = perform_job(FetchDraft, %{draft_id: draft.id})
     Repo.get!(Draft, draft.id)
+  end
+
+  defp put_modules(draft, modules) do
+    snapshot = Repo.get_by!(Flipper.Drafts.Snapshot, draft_id: draft.id)
+
+    snapshot
+    |> Ecto.Changeset.change(modules: Map.merge(snapshot.modules, modules))
+    |> Repo.update!()
+  end
+
+  defp personalization(text) do
+    %{
+      "stop_reason" => "end_turn",
+      "content" => [%{"type" => "text", "text" => Jason.encode!(%{personalization: text})}]
+    }
   end
 
   defp answer(title) do

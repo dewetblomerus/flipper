@@ -160,17 +160,15 @@ defmodule FlipperWeb.DraftLive.Show do
           />
         </.form>
         <p
-          :if={is_nil(@draft.canned_description_id) and is_nil(@draft.description_error)}
+          :if={description_status(@draft)}
           id="description-status"
           class="flex items-center gap-2 text-sm"
         >
           <.icon name="hero-arrow-path" class="size-4 motion-safe:animate-spin" />
-          Choosing description
+          {description_status(@draft)}
         </p>
-        <div :if={@draft.description_error} class="flex items-center gap-4">
-          <p id="description-error" class="text-sm">
-            Choosing a description failed: {@draft.description_error}
-          </p>
+        <div :if={description_error(@draft)} class="flex items-center gap-4">
+          <p id="description-error" class="text-sm">{description_error(@draft)}</p>
           <.button id="retry-description" phx-click="retry_description">Retry</.button>
         </div>
         <p :if={description(@draft)} id="description-body" class="whitespace-pre-line text-sm">
@@ -335,10 +333,25 @@ defmodule FlipperWeb.DraftLive.Show do
   defp ebay_status(%{state: "finished"}), do: "eBay draft updated."
   defp ebay_status(_draft), do: nil
 
-  # The approved text, or the chosen body until then.
+  # The approved text, or what the pick would save until then.
   defp description(%{description: text}) when is_binary(text), do: text
-  defp description(%{canned_description: %{body: body}}), do: body
+  defp description(%{canned_description: %{}} = draft), do: Descriptions.compose(draft)
   defp description(_draft), do: nil
+
+  defp description_status(%{description: text}) when is_binary(text), do: nil
+  defp description_status(%{description_error: error}) when is_binary(error), do: nil
+  defp description_status(%{canned_description_id: nil}), do: "Choosing description"
+  defp description_status(%{personalization_error: error}) when is_binary(error), do: nil
+  defp description_status(%{personalization: nil}), do: "Personalizing"
+  defp description_status(_draft), do: nil
+
+  defp description_error(%{description_error: error}) when is_binary(error),
+    do: "Choosing a description failed: #{error}"
+
+  defp description_error(%{personalization_error: error}) when is_binary(error),
+    do: "Personalizing failed: #{error}"
+
+  defp description_error(_draft), do: nil
 
   defp assign_draft(socket, draft) do
     form = to_form(%{"canned_description_id" => draft.canned_description_id}, as: :draft)
@@ -368,6 +381,9 @@ defmodule FlipperWeb.DraftLive.Show do
 
       {:error, :no_description} ->
         {:noreply, put_flash(socket, :error, "Choose a description first.")}
+
+      {:error, :personalizing} ->
+        {:noreply, put_flash(socket, :error, "Still personalizing the description.")}
 
       {:error, :invalid_transition} ->
         {:noreply, put_flash(socket, :error, "That choice is already approved.")}

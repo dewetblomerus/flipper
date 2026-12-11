@@ -1,18 +1,20 @@
 defmodule Flipper.Descriptions do
   @moduledoc """
-  Canned descriptions, and the one each draft is given: by Claude, or by a person.
+  Canned descriptions, the one each draft is given (by Claude, or by a person), and Claude's
+  personalization of it.
   """
 
   import Ecto.Query
 
   alias Flipper.Ai
   alias Flipper.Descriptions.CannedDescription
+  alias Flipper.Descriptions.Facts
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Photo
-  alias Flipper.Drafts.Snapshot
   alias Flipper.Repo
   alias Flipper.Workers.ChooseDescription
+  alias Flipper.Workers.PersonalizeDescription
 
   # A draft's description can change until its photo pick.
   @open ~w(photos_taken photo_edits_drafted)
@@ -20,6 +22,23 @@ defmodule Flipper.Descriptions do
   @choose_prompt """
   You help list second-hand items on eBay. From the item's title, condition, and photo, \
   choose the canned description that fits the item best. If no other description fits, choose New!.\
+  """
+
+  @personalize_prompt """
+  You are a marketing and SEO expert and resale strategist. You help list items on eBay.
+
+  Your goal is to add keywords that users search for. But you can't just list keywords,
+  because eBay flags that as keyword stuffing.
+
+  Write one or two sentences FULL OF TRENDING KEYWORDS that will be placed at the end of the item's description,
+  about this specific item.
+
+  Use only details you can read in the facts or see in the photo. Don't list
+  details from the photo, users don't care.
+
+  Start with keywords that a user who ultimately wants this item might be searching for,
+  and then construct 1-2 sentences using those keywords. Don't repeat what the canned description already says. Write plain text, with no \
+  HTML, markdown, or emoji.
   """
 
   def list_canned, do: Repo.all(from c in CannedDescription, order_by: c.title)
@@ -45,8 +64,13 @@ defmodule Flipper.Descriptions do
   end
 
   @doc """
-  Builds the draft's description. Personalization changes only this function and its job.
+  Builds the draft's description: the canned body, then Claude's personalization. Only this
+  function joins them.
   """
+  def compose(%Draft{personalization: text, canned_description: %CannedDescription{body: body}})
+      when is_binary(text),
+      do: body <> "\n\n" <> text
+
   def compose(%Draft{canned_description: %CannedDescription{body: body}}), do: body
 
   @doc """
@@ -69,6 +93,18 @@ defmodule Flipper.Descriptions do
   def enqueue(%Draft{id: id}), do: Oban.insert(ChooseDescription.new(%{draft_id: id}))
 
   @doc """
+  The draft fields that clear when every AI step starts again.
+  """
+  def cleared do
+    [
+      canned_description_id: nil,
+      description_error: nil,
+      personalization: nil,
+      personalization_error: nil
+    ]
+  end
+
+  @doc """
   Asks Claude to choose the draft's canned description. A person's pick stays.
   """
   def choose(draft_id) do
@@ -79,22 +115,42 @@ defmodule Flipper.Descriptions do
     else
       with {:ok, path, type} <- first_photo(draft_id),
            {:ok, canned} <- canned_by_title(),
-           {:ok, title} <- Ai.choose(@choose_prompt, facts(draft), {path, type}, Map.keys(canned)) do
+           {:ok, title} <-
+             Ai.choose(@choose_prompt, Facts.choose(draft), {path, type}, Map.keys(canned)) do
         save_choice(draft_id, canned[title])
       end
     end
   end
 
   @doc """
-  Saves a person's pick of canned description, until the photo pick.
+  Asks Claude to personalize the canned description. A result for a description the draft no
+  longer has is dropped.
+  """
+  def personalize(draft_id, canned_id) do
+    draft = Draft |> Repo.get!(draft_id) |> Repo.preload(:canned_description)
+
+    if due?(draft, canned_id) do
+      canned = draft.canned_description
+      facts = Facts.personalize(draft) ++ [{"Canned description", canned.body}]
+
+      with {:ok, path, type} <- first_photo(draft_id),
+           {:ok, text} <- Ai.personalize(personalize_prompt(canned), facts, {path, type}) do
+        save_personalization(draft_id, canned_id, text)
+      end
+    else
+      :ok
+    end
+  end
+
+  @doc """
+  Saves a person's pick of canned description, until the photo pick, and personalizes it.
   """
   def pick(%Draft{id: id}, canned_id) do
     result =
       Repo.transaction(fn ->
         with %Draft{state: state} = draft when state in @open <- lock(id),
              %CannedDescription{} = canned <- Repo.get(CannedDescription, canned_id),
-             {:ok, draft} <-
-               change_draft(draft, canned_description_id: canned.id, description_error: nil) do
+             {:ok, draft} <- set_canned(draft, canned.id) do
           draft
         else
           {:error, reason} -> Repo.rollback(reason)
@@ -118,16 +174,26 @@ defmodule Flipper.Descriptions do
     :ok
   end
 
+  def record_personalization_error(draft_id, canned_id, reason) when is_binary(reason) do
+    Repo.update_all(
+      from(d in Draft, where: d.id == ^draft_id and d.canned_description_id == ^canned_id),
+      set: [personalization_error: reason]
+    )
+
+    Drafts.broadcast_changed(draft_id)
+    :ok
+  end
+
   @doc """
-  Clears a failed choice and asks Claude again.
+  Clears the failed choice or personalization, and asks Claude again.
   """
   def retry(%Draft{id: id}) do
     result =
       Repo.transaction(fn ->
-        with %Draft{state: state, description_error: error} = draft
-             when state in @open and is_binary(error) <- lock(id),
-             {:ok, draft} <- change_draft(draft, description_error: nil),
-             {:ok, %Oban.Job{conflict?: false}} <- enqueue(draft) do
+        with %Draft{state: state} = draft when state in @open <- lock(id),
+             {:ok, changes, job} <- retry_step(draft),
+             {:ok, draft} <- change_draft(draft, changes),
+             {:ok, %Oban.Job{conflict?: false}} <- Oban.insert(job) do
           draft
         else
           {:ok, %Oban.Job{conflict?: true}} -> Repo.rollback(:job_already_queued)
@@ -142,15 +208,24 @@ defmodule Flipper.Descriptions do
     end
   end
 
+  defp retry_step(%Draft{description_error: error} = draft) when is_binary(error) do
+    {:ok, [description_error: nil], ChooseDescription.new(%{draft_id: draft.id})}
+  end
+
+  defp retry_step(%Draft{personalization_error: error, canned_description_id: canned_id} = draft)
+       when is_binary(error) and not is_nil(canned_id) do
+    {:ok, [personalization_error: nil], personalize_job(draft.id, canned_id)}
+  end
+
+  defp retry_step(_draft), do: :nothing_to_retry
+
   defp save_choice(draft_id, %CannedDescription{id: canned_id}) do
     {:ok, saved?} =
       Repo.transaction(fn ->
         draft = lock(draft_id)
 
         if draft.state in @open and not chosen?(draft) do
-          {:ok, _draft} =
-            change_draft(draft, canned_description_id: canned_id, description_error: nil)
-
+          {:ok, _draft} = set_canned(draft, canned_id)
           true
         else
           false
@@ -161,31 +236,51 @@ defmodule Flipper.Descriptions do
     :ok
   end
 
-  defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)
+  # A new description needs its own personalization.
+  defp set_canned(draft, canned_id) do
+    changes = Keyword.put(cleared(), :canned_description_id, canned_id)
 
-  defp facts(draft) do
-    [{"Title", draft.title}, {"Condition", condition(draft)}]
-    |> Enum.reject(fn {_label, value} -> is_nil(value) end)
-  end
-
-  # The label of the condition eBay shows as selected, such as New or Pre-owned.
-  defp condition(%Draft{id: id}) do
-    with %Snapshot{modules: %{"CONDITION" => module}} <- Repo.get_by(Snapshot, draft_id: id),
-         %{"value" => value, "options" => options} <- condition_field(module),
-         %{"label" => %{"textSpans" => [%{"text" => text} | _]}} <-
-           Enum.find(options, &(&1["value"] == value)) do
-      String.trim(text)
-    else
-      _ -> nil
+    with {:ok, draft} <- change_draft(draft, changes),
+         {:ok, _job} <- Oban.insert(personalize_job(draft.id, canned_id)) do
+      {:ok, draft}
     end
   end
 
-  defp condition_field(module) do
-    Enum.find_value(module, fn
-      {_key, %{"name" => "condition"} = field} -> field
-      _ -> nil
-    end)
+  defp save_personalization(draft_id, canned_id, text) do
+    {:ok, saved?} =
+      Repo.transaction(fn ->
+        draft = lock(draft_id)
+
+        if draft.state in @open and due?(draft, canned_id) do
+          {:ok, _draft} = change_draft(draft, personalization: text, personalization_error: nil)
+          true
+        else
+          false
+        end
+      end)
+
+    if saved? do
+      :ok = Drafts.advance(draft_id)
+      Drafts.broadcast_changed(draft_id)
+    end
+
+    :ok
   end
+
+  defp personalize_job(draft_id, canned_id) do
+    PersonalizeDescription.new(%{draft_id: draft_id, canned_description_id: canned_id})
+  end
+
+  defp personalize_prompt(%CannedDescription{personalize_prompt: prompt})
+       when prompt not in [nil, ""],
+       do: @personalize_prompt <> "\n\n" <> prompt
+
+  defp personalize_prompt(_canned), do: @personalize_prompt
+
+  defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)
+
+  defp due?(%Draft{canned_description_id: id, personalization: nil}, id), do: true
+  defp due?(_draft, _canned_id), do: false
 
   defp first_photo(draft_id) do
     photo =
