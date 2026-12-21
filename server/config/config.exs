@@ -83,6 +83,9 @@ config :phoenix, :json_library, Jason
 # Keep secrets out of logged params.
 config :phoenix, :filter_parameters, ["ebay_cookie"]
 
+# Linux disk cache counts as used memory, so turn this alarm off.
+config :os_mon, system_memory_high_watermark: 1.0
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"
