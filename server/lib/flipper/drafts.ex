@@ -23,15 +23,15 @@ defmodule Flipper.Drafts do
   def subscribe, do: Phoenix.PubSub.subscribe(Flipper.PubSub, "drafts")
 
   @doc """
-  Lists drafts: furthest along first, finished last, then the oldest eBay listing.
+  Lists unfinished drafts: furthest along first, then the oldest eBay listing.
   """
   def list_drafts do
     photos = from p in Photo, order_by: p.position
 
     Repo.all(
       from d in Draft,
+        where: d.state != "finished",
         order_by: [
-          asc: d.state == "finished",
           desc: fragment("array_position(?::text[], ?::text)", ^Draft.states(), d.state),
           asc_nulls_last: d.listed_at,
           asc: d.id
