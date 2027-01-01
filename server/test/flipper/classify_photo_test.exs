@@ -94,4 +94,18 @@ defmodule Flipper.ClassifyPhotoTest do
     assert Repo.reload!(photo).classification_error == nil
     assert_enqueued(worker: ClassifyPhoto, args: %{photo_id: photo.id})
   end
+
+  test "records an error on an unread photo with no job, and leaves a queued one", %{
+    photo: photo
+  } do
+    {:ok, job} = Oban.insert(ClassifyPhoto.new(%{photo_id: photo.id}))
+    Photos.record_lost_classifications()
+    assert Repo.reload!(photo).classification_error == nil
+
+    Repo.update!(Ecto.Changeset.change(job, state: "discarded"))
+    Photos.record_lost_classifications()
+    assert Repo.reload!(photo).classification_error == "Reading stopped before it finished"
+
+    assert :ok = Photos.retry_classification(photo.id)
+  end
 end

@@ -47,11 +47,13 @@ defmodule FlipperWeb.PhotoLive.Index do
   defp details(photo) do
     [
       {"SKU", photo.note_sku},
-      {"Price", photo.note_price && Decimal.to_string(photo.note_price, :normal)},
+      {"Price", photo.note_price && dollars(photo.note_price)},
       {"Condition", photo.note_condition}
     ]
     |> Enum.filter(fn {_label, value} -> value end)
   end
+
+  defp dollars(price), do: "$" <> (price |> Decimal.round(2) |> Decimal.to_string(:normal))
 
   @impl true
   def mount(_params, _session, socket) do

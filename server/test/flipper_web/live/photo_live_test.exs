@@ -20,6 +20,7 @@ defmodule FlipperWeb.PhotoLiveTest do
 
     assert has_element?(view, "#photos", "Box 4")
     assert has_element?(view, "#photos", "A-12")
+    assert has_element?(view, "#photos", "$5.00")
   end
 
   test "follows a failure, and retries it", %{conn: conn} do

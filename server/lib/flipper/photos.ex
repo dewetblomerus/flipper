@@ -87,6 +87,29 @@ defmodule Flipper.Photos do
   end
 
   @doc """
+  Records an error on each inbox photo that is unread with no job left to read it, so a
+  person can retry it. This covers a job that ends before its worker records an error.
+  """
+  def record_lost_classifications do
+    queued =
+      from j in Oban.Job,
+        where: j.worker == ^inspect(ClassifyPhoto),
+        where: j.state in ["suspended", "scheduled", "available", "executing", "retryable"],
+        where: fragment("(?->>'photo_id')::bigint", j.args) == parent_as(:photo).id
+
+    lost =
+      from p in Photo,
+        as: :photo,
+        where: is_nil(p.draft_id) and is_nil(p.has_note) and is_nil(p.classification_error),
+        where: not exists(queued)
+
+    case Repo.update_all(lost, set: [classification_error: "Reading stopped before it finished"]) do
+      {0, _} -> :ok
+      {_count, _} -> broadcast_changed()
+    end
+  end
+
+  @doc """
   Clears a failed classification, and asks Claude again.
   """
   def retry_classification(photo_id) do
