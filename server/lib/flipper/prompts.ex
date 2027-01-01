@@ -9,9 +9,18 @@ defmodule Flipper.Prompts do
   alias Flipper.Repo
   alias Flipper.Seeds
 
-  @slugs ~w(classification personalization)
+  @descriptions %{
+    "classification" => "Chooses the canned description that fits an item best.",
+    "personalization" => "Writes the sentences that help buyers find an item."
+  }
+  @slugs Map.keys(@descriptions)
 
   def slugs, do: @slugs
+
+  @doc """
+  What the prompt does, or nil for a slug the app doesn't read.
+  """
+  def description(slug), do: @descriptions[slug]
 
   def list, do: Repo.all(from p in Prompt, order_by: p.slug)
 

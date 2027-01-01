@@ -26,9 +26,11 @@ defmodule FlipperWeb.PromptLiveTest do
   test "edits a prompt's body", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/prompts")
     assert has_element?(view, "#prompts", "classification")
+    assert has_element?(view, "#prompts", Prompts.description("classification"))
 
     [classification | _] = Prompts.list()
-    {:ok, form, _html} = live(conn, ~p"/prompts/#{classification}/edit")
+    {:ok, form, html} = live(conn, ~p"/prompts/#{classification}/edit")
+    assert html =~ "Chooses the canned description"
 
     assert form
            |> form("#prompt-form", prompt: %{body: ""})
