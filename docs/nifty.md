@@ -15,6 +15,12 @@ mix nifty call search_categories args.json
 
 `call` allows reads, `create_draft_item`, `get_photo_upload_url`, and `edit_item`. It refuses publishing, applying edits, and every other tool. Delete test items in Nifty by hand.
 
+## Drafts
+
+- `create_draft_item` takes no photos or category.
+- Adding them takes `edit_item`, then `apply_item_edits_action`. On a draft, applying saves without publishing. On a live listing, it changes the listing.
+- A sign-in with scope `mcp:read offline_access` can create drafts.
+
 # To-do
 
 - Ask `hello@nifty.ai` whether a personal server may call the MCP server unattended, and the rate limits.
