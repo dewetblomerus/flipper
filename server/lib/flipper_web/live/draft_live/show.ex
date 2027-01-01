@@ -4,12 +4,11 @@ defmodule FlipperWeb.DraftLive.Show do
   alias Flipper.Descriptions
   alias Flipper.Drafts
   alias Flipper.Drafts.Titles
-  alias Flipper.Ebay.Sync
   alias Flipper.Photos
   alias FlipperWeb.DraftLive.PhoneDraft
 
   # The photo pick is locked from its approval on.
-  @photo_locked ~w(photo_edits_approved field_removals_drafted field_removals_approved finished)
+  @photo_locked ~w(photo_edits_approved finished)
 
   @impl true
   def render(%{draft: %{folder: folder}} = assigns) when is_binary(folder) do
@@ -24,9 +23,6 @@ defmodule FlipperWeb.DraftLive.Show do
       <.header>
         {heading(@draft)}
         <:actions>
-          <.button :if={@draft.photos == []} id="refresh-draft" phx-click="refresh" variant="primary">
-            Refresh
-          </.button>
           <.button
             :if={editable?(@draft)}
             id="brightness-down"
@@ -71,18 +67,6 @@ defmodule FlipperWeb.DraftLive.Show do
           </.button>
         </:actions>
       </.header>
-
-      <p :if={@refreshing or (@draft.state == "started" and is_nil(@draft.fetch_error))}>
-        Fetching title and photos.
-      </p>
-      <p :if={@draft.fetch_error}>{@draft.fetch_error}</p>
-
-      <div :if={ebay_status(@draft)} class="flex items-center gap-4">
-        <p id="ebay-status">{ebay_status(@draft)}</p>
-        <.button :if={@draft.ebay_error} id="retry-ebay" phx-click="retry_ebay">
-          Retry
-        </.button>
-      </div>
 
       <div
         :for={photo <- Enum.take(@draft.photos, 1)}
@@ -185,20 +169,6 @@ defmodule FlipperWeb.DraftLive.Show do
           {description(@draft)}
         </p>
       </section>
-
-      <section
-        :if={@draft.photos != [] and @removals != []}
-        id="field-removals"
-        class="mt-8 space-y-3 rounded-xl border border-base-300 p-4"
-      >
-        <h2 class="text-lg font-semibold">{removals_title(@draft)}</h2>
-        <p :if={not approved?(@draft)} class="text-sm text-base-content/70">
-          Picking a photo also removes these fields from the eBay draft.
-        </p>
-        <ul class="list-disc space-y-1 pl-5 text-sm">
-          <li :for={field <- @removals}>{field.label}: {field.value}</li>
-        </ul>
-      </section>
     </Layouts.app>
     """
   end
@@ -216,7 +186,6 @@ defmodule FlipperWeb.DraftLive.Show do
     {:ok,
      socket
      |> assign(:page_title, "Show Draft")
-     |> assign(:refreshing, false)
      |> assign(:canned, Descriptions.list_canned())
      |> assign_draft(draft)}
   end
@@ -258,22 +227,6 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
-  def handle_event("refresh", _params, socket) do
-    case Sync.refresh(socket.assigns.draft) do
-      {:ok, draft} ->
-        draft = Drafts.get_draft!(draft.id)
-
-        {:noreply,
-         socket
-         |> assign(:refreshing, draft.photos == [])
-         |> assign_draft(draft)}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Refresh failed.")}
-    end
-  end
-
-  @impl true
   def handle_event("redo_edits", _params, socket) do
     case Photos.redo_edits(socket.assigns.draft) do
       {:ok, draft} ->
@@ -302,20 +255,6 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
-  def handle_event("retry_ebay", _params, socket) do
-    case Sync.retry_ebay(socket.assigns.draft) do
-      {:ok, _draft} ->
-        {:noreply, reload(socket)}
-
-      {:error, :job_already_queued} ->
-        {:noreply, put_flash(socket, :error, "The last attempt is still finishing. Try again.")}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Nothing to retry.")}
-    end
-  end
-
-  @impl true
   def handle_event("choose_edit", %{"id" => id, "use_edited" => choice}, socket)
       when choice in ["true", "false"] do
     draft = socket.assigns.draft
@@ -338,18 +277,6 @@ defmodule FlipperWeb.DraftLive.Show do
 
   defp heading(%{title: title}) when title not in [nil, ""], do: title
   defp heading(draft), do: "Draft #{draft.id}"
-
-  defp removals_title(%{state: "finished"}), do: "Removed fields"
-  defp removals_title(_draft), do: "Fields to remove"
-
-  defp ebay_status(%{state: "field_removals_approved", ebay_error: error})
-       when is_binary(error) do
-    "Updating eBay failed: #{error}"
-  end
-
-  defp ebay_status(%{state: "field_removals_approved"}), do: "Updating the eBay draft."
-  defp ebay_status(%{state: "finished"}), do: "eBay draft updated."
-  defp ebay_status(_draft), do: nil
 
   # The approved text, or what the pick would save until then.
   defp description(%{description: text}) when is_binary(text), do: text
@@ -376,18 +303,10 @@ defmodule FlipperWeb.DraftLive.Show do
 
     socket
     |> assign(:description_form, form)
-    |> assign(:removals, removals(draft))
     |> assign(:draft, draft)
   end
 
   defp reload(socket), do: assign_draft(socket, Drafts.get_draft!(socket.assigns.draft.id))
-
-  # Once the removals are approved, only those are listed.
-  defp removals(%{approved_removals: nil} = draft), do: Drafts.proposed_removals(draft)
-
-  defp removals(draft) do
-    Enum.filter(Drafts.proposed_removals(draft), &(&1.name in draft.approved_removals))
-  end
 
   defp save_choice(socket, draft, photo, use_edited) do
     case Photos.choose_edit(photo, use_edited) do
@@ -412,10 +331,5 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
-  def handle_info({event, _id}, socket) when event in [:draft_fetched, :draft_changed] do
-    {:noreply,
-     socket
-     |> assign(:refreshing, false)
-     |> reload()}
-  end
+  def handle_info({:draft_changed, _id}, socket), do: {:noreply, reload(socket)}
 end

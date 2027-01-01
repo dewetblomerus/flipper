@@ -54,6 +54,9 @@ defmodule FlipperWeb.Layouts do
             <.link navigate={~p"/prompts"} class="btn btn-ghost">Prompts</.link>
           </li>
           <li>
+            <.link navigate={~p"/nifty"} class="btn btn-ghost">Nifty</.link>
+          </li>
+          <li>
             <a href={~p"/oban"} target="_blank" rel="noopener" class="btn btn-ghost">Oban</a>
           </li>
           <li>

@@ -85,6 +85,9 @@ defmodule Flipper.Nifty.Mcp do
       {:ok, %{status: status} = response} when status in 200..299 ->
         {:ok, response}
 
+      {:ok, %{status: 401}} ->
+        {:error, {:refused, "Nifty returned 401"}}
+
       {:ok, %{status: status, body: body}} ->
         {:error, "Nifty returned #{status}: #{inspect(body)}"}
 

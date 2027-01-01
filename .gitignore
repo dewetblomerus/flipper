@@ -41,7 +41,7 @@ server/uploads/
 # Bytecode from the photo edit script.
 server/priv/__pycache__/
 
-# Saved eBay session cookie.
+# Secrets some checkouts hold.
 /ebay_cookie*
 
 # Local secrets, such as PUSHOVER_TOKEN and PUSHOVER_USER.

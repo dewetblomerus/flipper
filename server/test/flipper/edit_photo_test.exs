@@ -5,14 +5,13 @@ defmodule Flipper.EditPhotoTest do
   import Ecto.Query
 
   alias Flipper.Drafts
+  alias Flipper.Fixtures
   alias Flipper.Photos
   alias Flipper.Photos.Photo
   alias Flipper.Workers.EditPhoto
-  alias Flipper.Workers.FetchDraft
 
   test "the first photo is cropped, and the draft waits for its description" do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
-    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    draft = Fixtures.photo_draft(2)
 
     assert [_] =
              all_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
@@ -54,8 +53,7 @@ defmodule Flipper.EditPhotoTest do
   end
 
   test "an edited first photo is not cropped again and can still finish the draft" do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
-    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    draft = Fixtures.photo_draft(2)
 
     [first, _second] = Drafts.get_draft!(draft.id).photos
 
@@ -78,8 +76,7 @@ defmodule Flipper.EditPhotoTest do
   end
 
   test "redo edit clears the first crop and the AI steps, and enqueues them again" do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
-    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    draft = Fixtures.photo_draft(2)
 
     [first, second] = Drafts.get_draft!(draft.id).photos
     Flipper.Describe.describe(draft)
@@ -110,8 +107,7 @@ defmodule Flipper.EditPhotoTest do
   end
 
   test "rotate edit turns the first edit and keeps its box and state" do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
-    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    draft = Fixtures.photo_draft(2)
     [first, _second] = Drafts.get_draft!(draft.id).photos
 
     assert {:error, :invalid_transition} = Photos.rotate_edit(draft, 90)
@@ -180,8 +176,7 @@ defmodule Flipper.EditPhotoTest do
   end
 
   defp edited_draft do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=22")
-    assert :ok = perform_job(FetchDraft, %{draft_id: draft.id})
+    draft = Fixtures.photo_draft(2)
     [first, _second] = Drafts.get_draft!(draft.id).photos
     assert :ok = perform_job(EditPhoto, %{photo_id: first.id})
     Flipper.Describe.describe(draft)

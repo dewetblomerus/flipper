@@ -44,10 +44,6 @@ defmodule Flipper.Photos do
   """
   def item_photos(draft_id), do: draft_id |> item_query() |> Repo.all()
 
-  def has_photos?(%Draft{id: id}) do
-    Repo.exists?(from p in Photo, where: p.draft_id == ^id)
-  end
-
   @doc """
   The image types the inbox accepts.
   """
@@ -187,16 +183,6 @@ defmodule Flipper.Photos do
     Path.join([photo_dir(), "drafts", folder || to_string(id)])
   end
 
-  @doc """
-  Queues the first photo's edit, inside the caller's transaction.
-  """
-  def enqueue_edits(%Draft{id: id}) do
-    case first_photo(id) do
-      %Photo{id: photo_id} -> Drafts.insert_job(EditPhoto.new(%{photo_id: photo_id}))
-      nil -> :ok
-    end
-  end
-
   def edit_photo(%Photo{} = photo) do
     if first_photo?(photo) do
       with :ok <- write_edit(photo),
@@ -243,7 +229,7 @@ defmodule Flipper.Photos do
   end
 
   @doc """
-  The photo pick. It also approves the chosen description and every drafted removal.
+  The photo pick. It also approves the chosen description.
   """
   def choose_edit(%Photo{edited_path: nil}, _use_edited), do: {:error, :not_edited}
 
