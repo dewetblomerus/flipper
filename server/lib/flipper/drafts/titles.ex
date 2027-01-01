@@ -1,6 +1,6 @@
 defmodule Flipper.Drafts.Titles do
   @moduledoc """
-  Claude's title for a draft made from phone photos.
+  Claude's title for a draft.
   """
 
   import Ecto.Query

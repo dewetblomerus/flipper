@@ -6,33 +6,28 @@ defmodule FlipperWeb.DeleteDraftTest do
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Fixtures
   alias Flipper.Photos
   alias Flipper.Photos.Photo
   alias Flipper.Repo
   alias Flipper.Workers.WriteTitle
 
   defp draft(state \\ "titled") do
-    draft = Repo.insert!(%Draft{folder: Ecto.UUID.generate(), state: state, title: "Lamp"})
-    dir = Photos.draft_dir(draft)
-    File.mkdir_p!(dir)
-    path = Path.join(dir, "1.jpg")
-    File.write!(path, "jpg")
-
-    photo =
-      Repo.insert!(%Photo{
-        draft_id: draft.id,
-        position: 1,
-        original_path: path,
-        original_content_type: "image/jpeg"
+    draft =
+      Repo.insert!(%Draft{
+        folder: Ecto.UUID.generate(),
+        state: state,
+        title: "Lamp",
+        description: "Soft."
       })
 
-    {draft, photo}
+    {draft, Fixtures.photo(draft, 1)}
   end
 
   defp assert_deleted({draft, photo}) do
     refute Repo.get(Draft, draft.id)
     refute Repo.get(Photo, photo.id)
-    refute File.exists?(Photos.draft_dir(draft))
+    refute File.exists?(Photos.path(Photos.draft_path(draft)))
   end
 
   test "deletes a draft, its photos, and its jobs from its page", %{conn: conn} do
@@ -69,15 +64,15 @@ defmodule FlipperWeb.DeleteDraftTest do
   end
 
   test "moves to the next decision after a delete on /", %{conn: conn} do
-    {first, _photo} = created = draft("photo_edits_drafted")
-    {second, _photo} = draft("photo_edits_drafted")
+    {first, _photo} = created = draft()
+    {second, _photo} = draft()
     {:ok, view, _html} = live(conn, ~p"/")
-    child = find_live_child(view, "auto-photo_pick-#{first.id}")
+    child = find_live_child(view, "auto-send-#{first.id}")
 
     child |> element("#delete-draft") |> render_click()
 
     assert_deleted(created)
-    assert find_live_child(view, "auto-photo_pick-#{second.id}")
+    assert find_live_child(view, "auto-send-#{second.id}")
   end
 
   test "deletes the selected drafts", %{conn: conn} do

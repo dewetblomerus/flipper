@@ -1,6 +1,6 @@
 defmodule Flipper.Drafts.Sending do
   @moduledoc """
-  A person's review of a phone draft: their edits, and sending it to Nifty.
+  A person's review of a draft: their edits, and sending it to Nifty.
   """
 
   import Ecto.Changeset, except: [change: 2]

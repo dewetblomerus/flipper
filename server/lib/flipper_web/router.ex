@@ -30,7 +30,6 @@ defmodule FlipperWeb.Router do
     get "/share", ShareController, :show
     post "/nifty/connect", NiftyController, :connect
     get "/nifty/callback", NiftyController, :callback
-    get "/photos/:id/edited", PhotoController, :edited
     get "/photos/:id/original", PhotoController, :original
 
     # Its own session, so moving to or from `/` reloads the root layout.

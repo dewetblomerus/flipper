@@ -4,15 +4,7 @@ defmodule FlipperWeb.PhotoController do
   alias Flipper.Photos
 
   def original(conn, %{"id" => id}) do
-    send_photo(conn, id, :original)
-  end
-
-  def edited(conn, %{"id" => id}) do
-    send_photo(conn, id, :edited)
-  end
-
-  defp send_photo(conn, id, version) do
-    case Photos.photo_file(Photos.get_photo!(id), version) do
+    case Photos.photo_file(Photos.get_photo!(id)) do
       {:ok, path, type} ->
         conn
         |> put_resp_content_type(type)

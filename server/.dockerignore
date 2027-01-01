@@ -10,7 +10,6 @@
 /tmp/
 /log/
 /uploads/
-/priv/__pycache__/
 .elixir_ls
 
 /_build/

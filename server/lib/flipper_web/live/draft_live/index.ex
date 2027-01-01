@@ -45,7 +45,6 @@ defmodule FlipperWeb.DraftLive.Index do
             class="size-12 rounded object-cover"
           />
         </:col>
-        <:col :let={{_id, draft}} label="Ebay draft">{draft.ebay_draft_id}</:col>
         <:col :let={{_id, draft}} label="Title">{draft.title}</:col>
         <:col :let={{_id, draft}} label="State">{draft.state}</:col>
         <:action :let={{_id, draft}}>

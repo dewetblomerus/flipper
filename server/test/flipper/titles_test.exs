@@ -4,32 +4,17 @@ defmodule Flipper.TitlesTest do
 
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Titles
-  alias Flipper.Photos.Photo
+  alias Flipper.Fixtures
+  alias Flipper.Photos
   alias Flipper.Workers.WriteTitle
 
   setup do
     draft = Repo.insert!(%Draft{state: "grouped", folder: Ecto.UUID.generate(version: 7)})
-    dir = Flipper.Photos.draft_dir(draft)
-    File.mkdir_p!(dir)
-    on_exit(fn -> File.rm_rf(dir) end)
+    on_exit(fn -> File.rm_rf(Photos.path(Photos.draft_path(draft))) end)
 
-    for {position, fields} <- [
-          {1, [has_note: false]},
-          {2, [has_note: false]},
-          {3, [has_note: true, note_text: "Chip on base", note_sku: "A-1"]}
-        ] do
-      path = Path.join(dir, "#{position}.jpg")
-      File.write!(path, "jpeg-#{position}")
-
-      photo = %Photo{
-        draft_id: draft.id,
-        position: position,
-        original_path: path,
-        original_content_type: "image/jpeg"
-      }
-
-      Repo.insert!(struct!(photo, fields))
-    end
+    Fixtures.photo(draft, 1, has_note: false)
+    Fixtures.photo(draft, 2, has_note: false)
+    Fixtures.photo(draft, 3, has_note: true, note_text: "Chip on base", note_sku: "A-1")
 
     %{draft: draft}
   end
