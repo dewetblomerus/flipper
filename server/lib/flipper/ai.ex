@@ -56,6 +56,13 @@ defmodule Flipper.Ai do
   end
 
   @doc """
+  Answers each of `properties`, a list of `{name, JSON schema}`, about the item. Returns
+  `{:ok, answers}` or `{:error, message}`.
+  """
+  def answer(prompt, facts, photo, properties),
+    do: ask(prompt, facts, photo, ordered_object(properties), "low")
+
+  @doc """
   Writes the sentences that personalize a description. Returns `{:ok, text}` or
   `{:error, message}`.
   """

@@ -57,7 +57,13 @@ defmodule FlipperWeb.SendToNiftyTest do
     assert_received {:tool, "edit_item",
                      %{"itemId" => @item, "photos" => ["upl_1", "upl_2"]} = edit}
 
-    assert map_size(edit) == 2
+    assert map_size(edit) == 3
+
+    assert edit["listings"] == [
+             %{"id" => "listing_e", "category" => "e1", "attributes" => []},
+             %{"id" => "listing_p", "category" => "p1", "attributes" => []}
+           ]
+
     assert_received {:tool, "apply_item_edits_action", %{"itemId" => @item}}
 
     assert %{state: "sent", nifty_item_id: @item, nifty_sent_at: %DateTime{}} =
@@ -182,6 +188,21 @@ defmodule FlipperWeb.SendToNiftyTest do
     assert Repo.get!(Draft, draft.id).state == "sent"
   end
 
+  test "a field Nifty refuses leaves the draft sent, with a note", %{conn: conn} do
+    size = %{"type" => "enum", "attributeId" => "size", "members" => []}
+    attributes = Fixtures.listed()[:listing_attributes]
+    draft = phone_draft(listing_attributes: put_in(attributes, ["ebay", "guessed"], [size]))
+    stub_nifty()
+    {:ok, _draft} = Sending.send_to_nifty(draft.id)
+
+    assert :ok = run(draft)
+
+    assert Repo.get!(Draft, draft.id).state == "sent"
+    {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+    assert has_element?(view, "#listing-error", "Size is not valid")
+    assert has_element?(view, "#nifty-category", "Home > Lamps")
+  end
+
   test "an item that is no longer a draft is left alone" do
     draft = phone_draft(nifty_item_id: @item)
     stub_nifty(listing_status: "LISTED")
@@ -250,6 +271,7 @@ defmodule FlipperWeb.SendToNiftyTest do
         price: Decimal.new("12.50"),
         condition: "GOOD"
       }
+      |> struct!(Fixtures.listed())
       |> struct!(fields)
       |> Repo.insert!()
 
@@ -314,8 +336,13 @@ defmodule FlipperWeb.SendToNiftyTest do
 
   defp tool("get_inventory_item", _arguments, opts, photos) do
     {_count, images} = Agent.get(photos, & &1)
-    listing = %{status: opts[:listing_status] || "DRAFTED"}
-    %{item: %{listings: [listing], imageIds: images}}
+    status = opts[:listing_status] || "DRAFTED"
+
+    listings =
+      for {marketplace, id} <- [{"eBay", "listing_e"}, {"Poshmark", "listing_p"}],
+          do: %{id: id, marketplace: marketplace, status: status}
+
+    %{item: %{listings: listings, imageIds: images}}
   end
 
   defp tool("get_photo_upload_url", _arguments, _opts, photos) do
@@ -331,6 +358,10 @@ defmodule FlipperWeb.SendToNiftyTest do
 
   defp tool("get_pending_edits", _arguments, opts, _photos),
     do: %{pendingEdits: opts[:pending] || []}
+
+  defp tool("edit_item", %{"listings" => [%{"attributes" => [_]} = first | _]}, _opts, _photos)
+       when not is_map_key(first, "category"),
+       do: {:error, "Size is not valid"}
 
   defp tool("edit_item", arguments, opts, photos) do
     if ids = arguments["photos"],

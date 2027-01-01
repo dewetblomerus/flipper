@@ -14,12 +14,14 @@ defmodule FlipperWeb.DeleteDraftTest do
 
   defp draft(state \\ "titled") do
     draft =
-      Repo.insert!(%Draft{
+      %Draft{
         folder: Ecto.UUID.generate(),
         state: state,
         title: "Lamp",
         description: "Soft."
-      })
+      }
+      |> struct!(Fixtures.listed())
+      |> Repo.insert!()
 
     {draft, Fixtures.photo(draft, 1)}
   end

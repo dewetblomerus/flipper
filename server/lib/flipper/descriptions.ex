@@ -11,6 +11,7 @@ defmodule Flipper.Descriptions do
   alias Flipper.Descriptions.Facts
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Listings
   alias Flipper.Photos
   alias Flipper.Prompts
   alias Flipper.Repo
@@ -223,6 +224,7 @@ defmodule Flipper.Descriptions do
             ]
 
             {:ok, _draft} = change_draft(draft, guesses ++ choice(draft, canned, answer))
+            {:ok, _job} = Listings.enqueue(draft.id)
             true
 
           _draft ->

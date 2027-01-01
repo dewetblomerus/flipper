@@ -19,8 +19,13 @@ defmodule Flipper.Drafts.Sending do
     description: "description",
     sku: "SKU",
     price: "price",
-    condition: "condition"
+    condition: "condition",
+    ebay_category: "eBay category",
+    poshmark_category: "Poshmark category",
+    shipping_policy: "shipping policy"
   }
+  # Picked from Nifty's lists, not typed.
+  @listing_fields [:ebay_category, :poshmark_category, :shipping_policy]
   @max_photos 24
   @lost "Sending stopped before it finished"
 
@@ -69,7 +74,13 @@ defmodule Flipper.Drafts.Sending do
   The names of what the draft still needs before it can be sent.
   """
   def missing(%Draft{} = draft) do
-    for field <- @fields, Map.fetch!(draft, field) in [nil, ""], do: @labels[field]
+    fields = @fields ++ @listing_fields
+    missing = for field <- fields, Map.fetch!(draft, field) in [nil, ""], do: @labels[field]
+
+    # A changed category leaves its attributes to fill again.
+    if is_nil(draft.listing_attributes) and missing == [],
+      do: ["listing details"],
+      else: missing
   end
 
   @doc """

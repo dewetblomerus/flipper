@@ -9,11 +9,29 @@ defmodule Flipper.Fixtures do
   alias Flipper.Repo
 
   @doc """
+  The fields of a draft whose listing details are filled.
+  """
+  def listed do
+    details = %{"shipping_id" => nil, "fixed" => [], "guessed" => [], "shown" => []}
+
+    [
+      ebay_category_id: "e1",
+      ebay_category: "Home > Lamps",
+      poshmark_category_id: "p1",
+      poshmark_category: "Home > Decor",
+      shipping_policy_id: "111",
+      shipping_policy: "Ground $6.99",
+      listing_attributes: %{"ebay" => details, "poshmark" => details}
+    ]
+  end
+
+  @doc """
   A titled draft with one item photo and its note. `fields` override the draft's.
   """
   def draft(fields \\ []) do
     draft =
       %Draft{state: "titled", title: "Vintage lamp", folder: Ecto.UUID.generate(version: 7)}
+      |> struct!(listed())
       |> struct!(fields)
       |> Repo.insert!()
 

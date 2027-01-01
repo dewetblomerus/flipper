@@ -28,15 +28,19 @@ A person's pick starts one personalization job. Its system prompt has up to thre
 
 `/descriptions` edits the canned descriptions.
 
+## Listing details
+
+The describe job's category guesses start [one job](nifty.md#listing-details) that picks the categories, shipping policy, and required fields.
+
 ## Review and send
 
 `/drafts` lists each unsent draft with its first photo, furthest state first, then oldest, and updates as drafts change. `/drafts/:id` opens one.
 
-`/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description is written, or has failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
+`/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description and listing details are done, or have failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
 `/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
 
-Send to Nifty needs a title, description, SKU, price, condition, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
+Send to Nifty needs a title, description, SKU, price, condition, eBay and Poshmark categories, shipping policy, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
 
 A draft can be deleted from its page, or several at once by selecting them on `/drafts`. Both ask for confirmation, then remove the draft, its photos and their files for good, and cancel its jobs. Nothing is sent to Nifty, and an item already there stays. A draft in `sending` cannot be deleted.
 

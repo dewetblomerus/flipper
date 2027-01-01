@@ -9,5 +9,5 @@
 - Calls to Nifty are serial. A call that gets no answer is not repeated.
 - A person reviews each draft before it goes to Nifty, and publishes it there.
 - A refused Nifty sign-in sends nothing until a person reconnects.
-- The automated steps are the sticky-note reading, the photo grouping, titles, the description choice and personalization, and the daily Nifty check. Further automations are new states and jobs.
+- The automated steps are the sticky-note reading, the photo grouping, titles, the description choice and personalization, the listing details, and the daily Nifty check. Further automations are new states and jobs.
 - Runs on one laptop and serves the LAN. One database holds everything.

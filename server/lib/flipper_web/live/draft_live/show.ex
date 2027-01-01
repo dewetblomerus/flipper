@@ -5,6 +5,7 @@ defmodule FlipperWeb.DraftLive.Show do
   alias Flipper.Drafts
   alias Flipper.Drafts.Sending
   alias Flipper.Drafts.Titles
+  alias Flipper.Listings
   alias FlipperWeb.DraftLive.PhoneDraft
 
   @impl true
@@ -51,6 +52,28 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   def handle_event("pick_description", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("pick_listing", %{"_target" => ["listing", key], "listing" => params}, socket) do
+    id = socket.assigns.draft.id
+
+    result =
+      if key == "shipping",
+        do: Listings.pick_shipping(id, params[key]),
+        else: Listings.pick_category(id, key, params[key])
+
+    case result do
+      {:ok, _draft} -> {:noreply, reload(socket)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not change that.")}
+    end
+  end
+
+  def handle_event("retry_listing", _params, socket) do
+    case Listings.retry(socket.assigns.draft.id) do
+      {:ok, _draft} -> {:noreply, reload(socket)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Nothing to retry.")}
+    end
+  end
 
   @impl true
   def handle_event("edit", _params, socket) do
