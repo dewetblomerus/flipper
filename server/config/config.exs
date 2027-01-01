@@ -10,14 +10,12 @@ import Config
 config :flipper,
   ecto_repos: [Flipper.Repo],
   generators: [timestamp_type: :utc_datetime_usec],
-  photo_dir: Path.expand("../uploads", __DIR__),
-  photo_editor: Flipper.Photos.GroundingDino,
-  photo_edit_python: "python3"
+  photo_dir: Path.expand("../uploads", __DIR__)
 
 config :flipper, Oban,
   repo: Flipper.Repo,
   # Sends to Nifty are serial.
-  queues: [photos: 2, ai: 1, upkeep: 1, nifty: 1],
+  queues: [ai: 1, upkeep: 1, nifty: 1],
   cron: [
     crontab: [
       {"@daily", Flipper.Workers.CheckNifty},

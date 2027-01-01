@@ -10,11 +10,10 @@ defmodule Flipper.GroupingTest do
 
   # A photo in the inbox, taken at `second`. `has_note` is nil until it is read.
   defp photo(second, has_note, fields \\ []) do
-    dir = Path.join(Application.fetch_env!(:flipper, :photo_dir), "inbox")
-    File.mkdir_p!(dir)
-    path = Path.join(dir, "#{Ecto.UUID.generate()}.jpg")
-    File.write!(path, "jpeg-bytes")
-    on_exit(fn -> File.rm(path) end)
+    path = "inbox/#{Ecto.UUID.generate()}.jpg"
+    File.mkdir_p!(Photos.path("inbox"))
+    File.write!(Photos.path(path), "jpeg-bytes")
+    on_exit(fn -> File.rm(Photos.path(path)) end)
 
     Repo.insert!(
       struct!(
@@ -31,7 +30,7 @@ defmodule Flipper.GroupingTest do
 
   defp drafts do
     drafts = Repo.all(from d in Draft, order_by: d.id, preload: :photos)
-    dirs = Enum.map(drafts, &Photos.draft_dir/1)
+    dirs = Enum.map(drafts, &Photos.path(Photos.draft_path(&1)))
     on_exit(fn -> Enum.each(dirs, &File.rm_rf/1) end)
     drafts
   end
@@ -51,7 +50,7 @@ defmodule Flipper.GroupingTest do
     assert [first, second] = drafts()
     assert ids(first.photos) == [a1.id, a2.id, note_a.id]
     assert ids(second.photos) == [b1.id, note_b.id]
-    assert %{state: "grouped", sku: "A-1", ebay_draft_id: nil} = first
+    assert %{state: "grouped", sku: "A-1"} = first
     assert Enum.map(Photos.item_photos(first.id), & &1.id) == [a1.id, a2.id]
     assert_enqueued(worker: WriteTitle, args: %{draft_id: first.id})
     assert_enqueued(worker: WriteTitle, args: %{draft_id: second.id})
@@ -67,12 +66,12 @@ defmodule Flipper.GroupingTest do
     assert <<_::binary-size(14), "7", _::binary>> = draft.folder
 
     for moved <- [Repo.reload!(item), Repo.reload!(note)] do
-      assert Path.dirname(moved.original_path) == Photos.draft_dir(draft)
-      assert File.read!(moved.original_path) == "jpeg-bytes"
+      assert Path.dirname(moved.original_path) == "drafts/#{draft.folder}"
+      assert File.read!(Photos.path(moved.original_path)) == "jpeg-bytes"
     end
 
-    refute File.exists?(item.original_path)
-    refute File.exists?(note.original_path)
+    refute File.exists?(Photos.path(item.original_path))
+    refute File.exists?(Photos.path(note.original_path))
   end
 
   test "photos after the last note wait for a later upload" do
@@ -84,6 +83,14 @@ defmodule Flipper.GroupingTest do
     assert :ok = Grouping.group()
     assert [draft] = drafts()
     assert ids(draft.photos) == [item.id, note.id]
+  end
+
+  test "a note's $0 leaves the price for a person" do
+    photo(1, false)
+    photo(2, true, note_price: Decimal.new(0))
+
+    assert :ok = Grouping.group()
+    assert [%{price: nil}] = drafts()
   end
 
   test "nothing passes an unread photo" do
@@ -112,12 +119,12 @@ defmodule Flipper.GroupingTest do
   test "a failed move leaves every photo where its row says" do
     item = photo(1, false)
     note = photo(2, true)
-    File.rm!(note.original_path)
+    File.rm!(Photos.path(note.original_path))
 
     assert {:error, :enoent} = Grouping.group()
 
     assert drafts() == []
     assert Repo.reload!(item).original_path == item.original_path
-    assert File.exists?(item.original_path)
+    assert File.exists?(Photos.path(item.original_path))
   end
 end

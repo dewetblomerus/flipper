@@ -30,7 +30,7 @@ defmodule FlipperWeb.ShareControllerTest do
     |> post("/share", IO.iodata_to_binary([parts, "--#{@boundary}--\r\n"]))
   end
 
-  test "saves every original to the inbox, in capture order", %{conn: conn, inbox: inbox} do
+  test "saves every original to the inbox, in capture order", %{conn: conn} do
     first = ExifJpeg.build("2026:12:31 15:30:12")
     second = ExifJpeg.build("2026:12:31 15:30:20")
 
@@ -44,8 +44,14 @@ defmodule FlipperWeb.ShareControllerTest do
     assert redirected_to(conn, 303) == ~p"/share?#{[saved: 3, skipped: 0]}"
 
     photos = Photos.inbox()
-    assert Enum.map(photos, &File.read!(&1.original_path)) == [first, second, "no capture time"]
-    assert Enum.all?(photos, &(Path.dirname(&1.original_path) == inbox))
+
+    assert Enum.map(photos, &File.read!(Photos.path(&1.original_path))) == [
+             first,
+             second,
+             "no capture time"
+           ]
+
+    assert Enum.all?(photos, &(Path.dirname(&1.original_path) == "inbox"))
     assert Enum.all?(photos, &is_nil(&1.draft_id))
 
     assert Enum.map(photos, & &1.captured_at) ==

@@ -1,6 +1,6 @@
 defmodule Flipper.Workers.WriteTitle do
   @moduledoc """
-  Asks Claude to title a draft made from phone photos.
+  Asks Claude to title a draft.
   """
 
   use Oban.Worker,

@@ -51,12 +51,13 @@ defmodule Flipper.Drafts.Grouping do
   # points to the folder. A failure at any step leaves each photo where its row says.
   defp create_draft({items, note}) do
     draft = %Draft{folder: Ecto.UUID.generate(version: 7)}
-    dir = Photos.draft_dir(draft)
-    moves = Enum.map(items ++ [note], &{&1, Path.join(dir, Path.basename(&1.original_path))})
+    folder = Photos.draft_path(draft)
+    dir = Photos.path(folder)
+    moves = Enum.map(items ++ [note], &{&1, Path.join(folder, Path.basename(&1.original_path))})
 
     with :ok <- copy(moves, dir),
          {:ok, draft} <- save(draft, note, moves) do
-      Enum.each(moves, fn {photo, _path} -> File.rm(photo.original_path) end)
+      Enum.each(moves, fn {photo, _path} -> File.rm(Photos.path(photo.original_path)) end)
       Photos.broadcast_changed()
       Drafts.broadcast_changed(draft.id)
     else
@@ -74,7 +75,7 @@ defmodule Flipper.Drafts.Grouping do
   defp copy([]), do: :ok
 
   defp copy([{photo, path} | moves]) do
-    with :ok <- link(photo.original_path, path), do: copy(moves)
+    with :ok <- link(Photos.path(photo.original_path), Photos.path(path)), do: copy(moves)
   end
 
   # A filesystem without hard links gets a copy.
@@ -91,7 +92,7 @@ defmodule Flipper.Drafts.Grouping do
         |> Ecto.Changeset.change(
           state: "grouped",
           sku: note.note_sku,
-          price: note.note_price,
+          price: price(note.note_price),
           condition: Condition.from_note(note.note_condition)
         )
         |> Repo.insert!()
@@ -107,6 +108,10 @@ defmodule Flipper.Drafts.Grouping do
       draft
     end)
   end
+
+  # A note can say $0. A person fills in the price.
+  defp price(nil), do: nil
+  defp price(price), do: if(Decimal.positive?(price), do: price)
 
   defp lock_inbox(ids) do
     query =

@@ -1,14 +1,14 @@
 defmodule FlipperWeb.AutoLiveTest do
   use FlipperWeb.ConnCase, async: true
-  use Oban.Testing, repo: Flipper.Repo
 
   import Phoenix.LiveViewTest
 
+  alias Flipper.Drafts
   alias Flipper.Fixtures
-  alias Flipper.Workers.EditPhoto
+  alias Flipper.Repo
 
   test "has nothing to decide while no draft is waiting on a person", %{conn: conn} do
-    draft = Fixtures.photo_draft()
+    draft = Fixtures.draft()
 
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -27,92 +27,22 @@ defmodule FlipperWeb.AutoLiveTest do
     refute html =~ "hexdocs"
   end
 
-  test "shows the oldest draft first, and a pick shows the next", %{conn: conn} do
-    older = Fixtures.photo_draft()
-    newer = Fixtures.photo_draft()
-    edit(newer)
-    edit(older)
-
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    assert shown?(view, older)
-    refute shown?(view, newer)
-
-    pick_original(view, older)
-
-    assert shown?(view, newer)
-    refute shown?(view, older)
-
-    pick_original(view, newer)
-
-    assert has_element?(view, "#auto-empty")
-  end
-
-  test "shows a decision that arrives while the page is open", %{conn: conn} do
-    draft = Fixtures.photo_draft()
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    edit(draft)
-
-    assert shown?(view, draft)
-    [photo] = draft.photos
-    assert has_element?(child(view, draft), "#photo-#{photo.id}-edited")
-  end
-
   test "keeps the shown draft when an older one starts waiting", %{conn: conn} do
-    older = Fixtures.photo_draft()
-    newer = Fixtures.photo_draft()
-    edit(newer)
+    older = Fixtures.draft()
+    newer = Fixtures.draft(description: "Soft.")
     {:ok, view, _html} = live(conn, ~p"/")
+    assert shown?(view, newer)
 
-    edit(older)
+    describe(older)
 
     assert shown?(view, newer)
     refute shown?(view, older)
-
-    pick_original(view, newer)
-
-    assert shown?(view, older)
   end
 
-  test "redo edit moves on to the next draft", %{conn: conn} do
-    first = Fixtures.photo_draft()
-    second = Fixtures.photo_draft()
-    edit(first)
-    edit(second)
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    view |> child(first) |> element("#redo-edits") |> render_click()
-
-    assert shown?(view, second)
-    refute shown?(view, first)
+  defp describe(draft) do
+    draft |> Ecto.Changeset.change(description: "Soft.") |> Repo.update!()
+    Drafts.broadcast_changed(draft.id)
   end
 
-  test "rotate keeps the shown draft", %{conn: conn} do
-    first = Fixtures.photo_draft()
-    second = Fixtures.photo_draft()
-    edit(first)
-    edit(second)
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    view |> child(first) |> element("#rotate-right") |> render_click()
-
-    assert shown?(view, first)
-    refute shown?(view, second)
-  end
-
-  defp edit(%{photos: [photo]} = draft) do
-    :ok = perform_job(EditPhoto, %{photo_id: photo.id})
-    Flipper.Describe.describe(draft)
-  end
-
-  defp child_id(draft), do: "auto-photo_pick-#{draft.id}"
-
-  defp child(view, draft), do: find_live_child(view, child_id(draft))
-
-  defp shown?(view, draft), do: has_element?(view, "##{child_id(draft)}")
-
-  defp pick_original(view, %{photos: [photo]} = draft) do
-    view |> child(draft) |> element("#photo-#{photo.id}-original") |> render_click()
-  end
+  defp shown?(view, draft), do: has_element?(view, "#auto-send-#{draft.id}")
 end

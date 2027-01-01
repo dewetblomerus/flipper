@@ -65,10 +65,9 @@ defmodule FlipperWeb.PhotoLiveTest do
   end
 
   defp file_photo do
-    dir = Path.join(Application.fetch_env!(:flipper, :photo_dir), "inbox")
-    File.mkdir_p!(dir)
-    path = Path.join(dir, Ecto.UUID.generate() <> ".jpg")
-    File.write!(path, "jpg")
+    path = "inbox/#{Ecto.UUID.generate()}.jpg"
+    File.mkdir_p!(Photos.path("inbox"))
+    File.write!(Photos.path(path), "jpg")
     photo(original_path: path)
   end
 
@@ -80,7 +79,7 @@ defmodule FlipperWeb.PhotoLiveTest do
 
     assert_redirect(view, ~p"/photos")
     refute Repo.get(Photo, photo.id)
-    refute File.exists?(photo.original_path)
+    refute File.exists?(Photos.path(photo.original_path))
   end
 
   test "offers no delete for a photo in a draft", %{conn: conn} do
@@ -118,8 +117,8 @@ defmodule FlipperWeb.PhotoLiveTest do
     refute has_element?(view, "#photos-#{second.id}")
     assert has_element?(view, "#photos-#{kept.id}")
     refute has_element?(view, "#delete-selected")
-    refute File.exists?(first.original_path)
-    assert File.exists?(kept.original_path)
+    refute File.exists?(Photos.path(first.original_path))
+    assert File.exists?(Photos.path(kept.original_path))
   end
 
   test "keeps a photo that joins a draft after it is selected", %{conn: conn} do

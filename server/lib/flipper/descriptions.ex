@@ -18,9 +18,6 @@ defmodule Flipper.Descriptions do
   alias Flipper.Workers.ChooseDescription
   alias Flipper.Workers.PersonalizeDescription
 
-  # A draft's description can change until its photo pick. A phone draft stays `titled`.
-  @open ~w(titled photos_taken photo_edits_drafted)
-
   # Nifty's limit on a description's length.
   @max_length 1500
 
@@ -66,36 +63,9 @@ defmodule Flipper.Descriptions do
   def compose(%Draft{canned_description: %CannedDescription{body: body}}), do: body
 
   @doc """
-  The description as eBay HTML: escaped, a paragraph per blank-line-separated block.
-  """
-  def html(text) when is_binary(text) do
-    text
-    |> String.replace("\r\n", "\n")
-    |> String.trim()
-    |> String.split(~r/\n\s*\n/)
-    |> Enum.map_join(fn paragraph ->
-      lines = paragraph |> String.split("\n") |> Enum.map_join("<br>", &escape/1)
-      "<p>" <> lines <> "</p>"
-    end)
-  end
-
-  @doc """
   Queues Claude's choice for the draft.
   """
   def enqueue(%Draft{id: id}), do: Oban.insert(ChooseDescription.new(%{draft_id: id}))
-
-  @doc """
-  The draft fields that clear when every AI step starts again.
-  """
-  def cleared do
-    [
-      canned_description_id: nil,
-      description_error: nil,
-      personalization: nil,
-      personalization_error: nil,
-      description: nil
-    ]
-  end
 
   @doc """
   Asks Claude to choose the draft's canned description. A person's pick stays.
@@ -109,7 +79,7 @@ defmodule Flipper.Descriptions do
       with {:ok, prompt} <- Prompts.body("classification"),
            {:ok, path, type} <- first_photo(draft_id),
            {:ok, canned} <- canned_by_title(),
-           facts = Facts.choose(draft),
+           facts = Facts.draft(draft),
            prompt = with_note_rule(prompt, facts),
            {:ok, title} <- Ai.choose(prompt, facts, {path, type}, Map.keys(canned)) do
         save_choice(draft_id, canned[title])
@@ -119,14 +89,14 @@ defmodule Flipper.Descriptions do
 
   @doc """
   Asks Claude to personalize the canned description. A result for a description the draft no
-  longer has is dropped. A phone draft's description must fit Nifty's limit.
+  longer has is dropped. The description must fit Nifty's limit.
   """
   def personalize(draft_id, canned_id) do
     draft = Draft |> Repo.get!(draft_id) |> Repo.preload(:canned_description)
 
     if due?(draft, canned_id) do
       canned = draft.canned_description
-      facts = Facts.personalize(draft) ++ [{"Canned description", canned.body}]
+      facts = Facts.draft(draft) ++ [{"Canned description", canned.body}]
 
       with :ok <- fits(draft),
            {:ok, prompt} <- Prompts.body("personalization"),
@@ -142,12 +112,12 @@ defmodule Flipper.Descriptions do
   end
 
   @doc """
-  Saves a person's pick of canned description, until the photo pick, and personalizes it.
+  Saves a person's pick of canned description, until the draft is sent, and personalizes it.
   """
   def pick(%Draft{id: id}, canned_id) do
     result =
       Repo.transaction(fn ->
-        with %Draft{state: state} = draft when state in @open <- lock(id),
+        with %Draft{state: "titled"} = draft <- lock(id),
              %CannedDescription{} = canned <- Repo.get(CannedDescription, canned_id),
              {:ok, draft} <- set_canned(draft, canned.id) do
           draft
@@ -189,7 +159,7 @@ defmodule Flipper.Descriptions do
   def retry(%Draft{id: id}) do
     result =
       Repo.transaction(fn ->
-        with %Draft{state: state} = draft when state in @open <- lock(id),
+        with %Draft{state: "titled"} = draft <- lock(id),
              {:ok, changes, job} <- retry_step(draft),
              {:ok, draft} <- change_draft(draft, changes),
              {:ok, %Oban.Job{conflict?: false}} <- Oban.insert(job) do
@@ -205,6 +175,17 @@ defmodule Flipper.Descriptions do
       Drafts.broadcast_changed(id)
       {:ok, draft}
     end
+  end
+
+  # What a changed canned description drops.
+  defp cleared do
+    [
+      canned_description_id: nil,
+      description_error: nil,
+      personalization: nil,
+      personalization_error: nil,
+      description: nil
+    ]
   end
 
   defp retry_step(%Draft{description_error: error} = draft) when is_binary(error) do
@@ -223,7 +204,7 @@ defmodule Flipper.Descriptions do
       Repo.transaction(fn ->
         draft = lock(draft_id)
 
-        if draft.state in @open and not chosen?(draft) do
+        if draft.state == "titled" and not chosen?(draft) do
           {:ok, _draft} = set_canned(draft, canned_id)
           true
         else
@@ -250,29 +231,20 @@ defmodule Flipper.Descriptions do
       Repo.transaction(fn ->
         draft = lock(draft_id)
 
-        if draft.state in @open and due?(draft, canned_id) do
-          changes = [personalization: text, personalization_error: nil]
+        if draft.state == "titled" and due?(draft, canned_id) do
           described = %{draft | personalization: text, canned_description: canned}
-          {:ok, _draft} = change_draft(draft, changes ++ phone_description(described))
+          changes = [personalization: text, personalization_error: nil]
+          {:ok, _draft} = change_draft(draft, [description: compose(described)] ++ changes)
           true
         else
           false
         end
       end)
 
-    if saved? do
-      :ok = Drafts.advance(draft_id)
-      Drafts.broadcast_changed(draft_id)
-    end
+    if saved?, do: Drafts.broadcast_changed(draft_id)
 
     :ok
   end
-
-  # A phone draft has no photo pick to write its description, so the blurb does.
-  defp phone_description(%Draft{folder: nil}), do: []
-  defp phone_description(draft), do: [description: compose(draft)]
-
-  defp fits(%Draft{folder: nil}), do: :ok
 
   defp fits(draft) do
     case String.length(compose(draft)) do
@@ -329,9 +301,5 @@ defmodule Flipper.Descriptions do
     draft
     |> Ecto.Changeset.change(changes)
     |> Repo.update()
-  end
-
-  defp escape(line) do
-    line |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
   end
 end

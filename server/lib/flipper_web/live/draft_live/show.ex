@@ -5,15 +5,10 @@ defmodule FlipperWeb.DraftLive.Show do
   alias Flipper.Drafts
   alias Flipper.Drafts.Sending
   alias Flipper.Drafts.Titles
-  alias Flipper.Photos
-  alias FlipperWeb.DraftLive.Description
   alias FlipperWeb.DraftLive.PhoneDraft
 
-  # The photo pick is locked from its approval on.
-  @photo_locked ~w(photo_edits_approved finished)
-
   @impl true
-  def render(%{draft: %{folder: folder}} = assigns) when is_binary(folder) do
+  def render(assigns) do
     ~H"""
     <PhoneDraft.page
       draft={@draft}
@@ -22,141 +17,6 @@ defmodule FlipperWeb.DraftLive.Show do
       canned={@canned}
       edit_form={@edit_form}
     />
-    """
-  end
-
-  def render(assigns) do
-    ~H"""
-    <Layouts.app flash={@flash} width="max-w-5xl">
-      <.header>
-        {heading(@draft)}
-        <:actions>
-          <.button
-            :if={editable?(@draft)}
-            id="brightness-down"
-            phx-click="brighten"
-            phx-value-direction="-1"
-            aria-label="Decrease brightness"
-            disabled={brightness(@draft) <= Photos.brightness_range().first}
-          >
-            <.icon name="hero-minus" /> Brightness
-          </.button>
-          <.button
-            :if={editable?(@draft)}
-            id="brightness-up"
-            phx-click="brighten"
-            phx-value-direction="1"
-            aria-label="Increase brightness"
-            disabled={brightness(@draft) >= Photos.brightness_range().last}
-          >
-            <.icon name="hero-plus" /> Brightness
-          </.button>
-          <.button
-            :if={editable?(@draft)}
-            id="rotate-left"
-            phx-click="rotate"
-            phx-value-degrees="270"
-          >
-            <.icon name="hero-arrow-uturn-left" /> Rotate left
-          </.button>
-          <.button
-            :if={editable?(@draft)}
-            id="rotate-right"
-            phx-click="rotate"
-            phx-value-degrees="90"
-          >
-            <.icon name="hero-arrow-uturn-right" /> Rotate right
-          </.button>
-          <.button :if={editable?(@draft)} id="redo-edits" phx-click="redo_edits">
-            Redo edit
-          </.button>
-          <.button
-            :if={Drafts.deletable?(@draft)}
-            id="delete-draft"
-            phx-click="delete"
-            data-confirm="Delete this draft and its photos?"
-          >
-            Delete
-          </.button>
-          <.button navigate={~p"/drafts"}>
-            <.icon name="hero-arrow-left" />
-          </.button>
-        </:actions>
-      </.header>
-
-      <div
-        :for={photo <- Enum.take(@draft.photos, 1)}
-        id={"photo-#{photo.id}"}
-        class="grid grid-cols-2 gap-4"
-      >
-        <%= if photo.edited_path do %>
-          <button
-            type="button"
-            id={"photo-#{photo.id}-original"}
-            phx-click="choose_edit"
-            phx-value-id={photo.id}
-            phx-value-use_edited="false"
-            aria-pressed={to_string(photo.use_edited == false)}
-            disabled={approved?(@draft)}
-            class={[
-              "rounded-xl border border-base-300 p-2 text-left transition enabled:hover:border-primary",
-              photo.use_edited == false && "ring-2 ring-primary"
-            ]}
-          >
-            <img
-              src={~p"/photos/#{photo}/original"}
-              alt={"Original #{photo.position}"}
-              class="aspect-square w-full rounded-lg bg-base-200 object-contain"
-            />
-            <span class="mt-2 block text-sm">Original</span>
-          </button>
-          <button
-            type="button"
-            id={"photo-#{photo.id}-edited"}
-            phx-click="choose_edit"
-            phx-value-id={photo.id}
-            phx-value-use_edited="true"
-            aria-pressed={to_string(photo.use_edited == true)}
-            disabled={approved?(@draft)}
-            class={[
-              "rounded-xl border border-base-300 p-2 text-left transition enabled:hover:border-primary",
-              photo.use_edited == true && "ring-2 ring-primary"
-            ]}
-          >
-            <img
-              src={~p"/photos/#{photo}/edited?v=#{DateTime.to_unix(photo.updated_at, :microsecond)}"}
-              alt={"Edited #{photo.position}"}
-              class="aspect-square w-full rounded-lg bg-base-200 object-contain"
-            />
-            <span class="mt-2 block text-sm">Edited</span>
-          </button>
-        <% else %>
-          <div id={"photo-#{photo.id}-original"}>
-            <img
-              src={~p"/photos/#{photo}/original"}
-              alt={"Original #{photo.position}"}
-              class="aspect-square w-full rounded-lg bg-base-200 object-contain"
-            />
-            <span class="mt-2 block text-sm">Original</span>
-          </div>
-          <div
-            id={"photo-#{photo.id}-edited"}
-            class="flex items-center justify-center gap-2 rounded-xl border border-dashed border-base-300"
-          >
-            <.icon name="hero-arrow-path" class="size-4 motion-safe:animate-spin" />
-            <span class="text-sm">Editing</span>
-          </div>
-        <% end %>
-      </div>
-
-      <Description.section
-        :if={@draft.photos != []}
-        draft={@draft}
-        form={@description_form}
-        canned={@canned}
-        locked={approved?(@draft)}
-      />
-    </Layouts.app>
     """
   end
 
@@ -259,63 +119,11 @@ defmodule FlipperWeb.DraftLive.Show do
     end
   end
 
-  @impl true
-  def handle_event("redo_edits", _params, socket) do
-    case Photos.redo_edits(socket.assigns.draft) do
-      {:ok, draft} ->
-        {:noreply, assign_draft(socket, Drafts.get_draft!(draft.id))}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Could not redo the edit.")}
-    end
-  end
-
-  @impl true
-  def handle_event("brighten", %{"direction" => direction}, socket)
-      when direction in ["-1", "1"] do
-    case Photos.brighten_edit(socket.assigns.draft, String.to_integer(direction)) do
-      :ok -> {:noreply, reload(socket)}
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not change brightness.")}
-    end
-  end
-
-  @impl true
-  def handle_event("rotate", %{"degrees" => degrees}, socket) when degrees in ["90", "270"] do
-    case Photos.rotate_edit(socket.assigns.draft, String.to_integer(degrees)) do
-      :ok -> {:noreply, reload(socket)}
-      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not rotate the edit.")}
-    end
-  end
-
-  @impl true
-  def handle_event("choose_edit", %{"id" => id, "use_edited" => choice}, socket)
-      when choice in ["true", "false"] do
-    draft = socket.assigns.draft
-
-    case Enum.find(draft.photos, &(to_string(&1.id) == id)) do
-      nil -> {:noreply, put_flash(socket, :error, "Photo not found.")}
-      photo -> save_choice(socket, draft, photo, choice == "true")
-    end
-  end
-
   defp edit_form(changeset), do: to_form(changeset, as: :edit)
 
   defp send_error(:incomplete), do: "Fill in what's missing first."
   defp send_error(:photo_count), do: "Nifty takes 1 to 24 photos."
   defp send_error(_reason), do: "Could not send the draft."
-
-  defp editable?(%{photos: [first | _]} = draft) do
-    is_binary(first.edited_path) and not approved?(draft)
-  end
-
-  defp editable?(_draft), do: false
-
-  defp brightness(%{photos: [first | _]}), do: first.brightness_percent
-
-  defp approved?(draft), do: draft.state in @photo_locked
-
-  defp heading(%{title: title}) when title not in [nil, ""], do: title
-  defp heading(draft), do: "Draft #{draft.id}"
 
   defp assign_draft(socket, draft) do
     form = to_form(%{"canned_description_id" => draft.canned_description_id}, as: :draft)
@@ -326,28 +134,6 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   defp reload(socket), do: assign_draft(socket, Drafts.get_draft!(socket.assigns.draft.id))
-
-  defp save_choice(socket, draft, photo, use_edited) do
-    case Photos.choose_edit(photo, use_edited) do
-      {:ok, _photo} ->
-        {:noreply, assign_draft(socket, Drafts.get_draft!(draft.id))}
-
-      {:error, :not_edited} ->
-        {:noreply, put_flash(socket, :error, "That photo is still editing.")}
-
-      {:error, :no_description} ->
-        {:noreply, put_flash(socket, :error, "Choose a description first.")}
-
-      {:error, :personalizing} ->
-        {:noreply, put_flash(socket, :error, "Still personalizing the description.")}
-
-      {:error, :invalid_transition} ->
-        {:noreply, put_flash(socket, :error, "That choice is already approved.")}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Could not save the choice.")}
-    end
-  end
 
   @impl true
   def handle_info({:draft_changed, id}, socket) do

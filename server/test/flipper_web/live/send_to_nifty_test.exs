@@ -9,10 +9,9 @@ defmodule FlipperWeb.SendToNiftyTest do
   alias Flipper.Drafts.Condition
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Sending
+  alias Flipper.Fixtures
   alias Flipper.Nifty
   alias Flipper.Nifty.Store
-  alias Flipper.Photos
-  alias Flipper.Photos.Photo
   alias Flipper.Repo
   alias Flipper.Workers.SendToNifty
 
@@ -31,7 +30,7 @@ defmodule FlipperWeb.SendToNiftyTest do
     :ok
   end
 
-  test "Send to Nifty makes a draft item with its photos, and finishes the draft", %{conn: conn} do
+  test "Send to Nifty makes a draft item with its photos, and marks the draft sent", %{conn: conn} do
     draft = phone_draft()
     stub_nifty()
     {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
@@ -51,8 +50,8 @@ defmodule FlipperWeb.SendToNiftyTest do
              "marketplaces" => ["eBay", "Poshmark"]
            }
 
-    assert_received {:upload, "jpeg bytes 1"}
-    assert_received {:upload, "jpeg bytes 2"}
+    assert_received {:upload, "jpeg-1"}
+    assert_received {:upload, "jpeg-2"}
     refute_received {:upload, _note}
 
     assert_received {:tool, "edit_item",
@@ -61,7 +60,7 @@ defmodule FlipperWeb.SendToNiftyTest do
     assert map_size(edit) == 2
     assert_received {:tool, "apply_item_edits_action", %{"itemId" => @item}}
 
-    assert %{state: "finished", nifty_item_id: @item, nifty_sent_at: %DateTime{}} =
+    assert %{state: "sent", nifty_item_id: @item, nifty_sent_at: %DateTime{}} =
              Repo.get!(Draft, draft.id)
 
     assert has_element?(view, "#nifty-item[href$='#{@item}']")
@@ -157,7 +156,7 @@ defmodule FlipperWeb.SendToNiftyTest do
     view |> element("#send-again") |> render_click()
     assert :ok = run(draft)
     assert_received {:tool, "create_draft_item", _}
-    assert Repo.get!(Draft, draft.id).state == "finished"
+    assert Repo.get!(Draft, draft.id).state == "sent"
   end
 
   test "sending again reuses the item, and brings it up to date" do
@@ -180,7 +179,7 @@ defmodule FlipperWeb.SendToNiftyTest do
     assert_received {:tool, "edit_item", again}
     assert again["title"] == "Blue towel"
     refute Map.has_key?(again, "photos")
-    assert Repo.get!(Draft, draft.id).state == "finished"
+    assert Repo.get!(Draft, draft.id).state == "sent"
   end
 
   test "an item that is no longer a draft is left alone" do
@@ -254,21 +253,8 @@ defmodule FlipperWeb.SendToNiftyTest do
       |> struct!(fields)
       |> Repo.insert!()
 
-    dir = Photos.draft_dir(draft)
-    File.mkdir_p!(dir)
-
-    for {position, note?} <- [{1, false}, {2, false}, {3, true}] do
-      path = Path.join(dir, "#{position}.jpg")
-      File.write!(path, "jpeg bytes #{position}")
-
-      Repo.insert!(%Photo{
-        draft_id: draft.id,
-        position: position,
-        has_note: note?,
-        original_path: path,
-        original_content_type: "image/jpeg"
-      })
-    end
+    for {position, note?} <- [{1, false}, {2, false}, {3, true}],
+        do: Fixtures.photo(draft, position, has_note: note?)
 
     draft
   end

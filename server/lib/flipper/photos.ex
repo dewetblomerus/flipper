@@ -1,27 +1,20 @@
 defmodule Flipper.Photos do
   @moduledoc """
-  Keeps uploaded photos in the inbox, deletes them on request, reads their sticky notes, edits a draft's first
-  photo, and records the person's pick of the edit or the original.
+  Keeps uploaded photos in the inbox, deletes them on request, and reads their sticky notes.
   """
 
   import Ecto.Query
 
   alias Flipper.Ai
-  alias Flipper.Descriptions
-  alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Photos.Exif
   alias Flipper.Photos.Photo
   alias Flipper.Prompts
   alias Flipper.Repo
   alias Flipper.Workers.ClassifyPhoto
-  alias Flipper.Workers.EditPhoto
   alias Flipper.Workers.GroupPhotos
 
   @topic "photos"
-
-  @brightness_range 50..200
-  @brightness_step 10
 
   # The types a browser can be served. SVG can carry scripts, so it is not one.
   @upload_extensions %{
@@ -44,7 +37,7 @@ defmodule Flipper.Photos do
     query = from p in Photo, where: p.id in ^ids and is_nil(p.draft_id), select: p.original_path
 
     {count, paths} = Repo.delete_all(query)
-    Enum.each(paths, &File.rm/1)
+    Enum.each(paths, &File.rm(path(&1)))
     if count > 0, do: broadcast_changed()
     count
   end
@@ -164,106 +157,44 @@ defmodule Flipper.Photos do
   end
 
   @doc """
-  Every uploaded photo: the inbox, then each phone draft's, newest draft first.
+  Every uploaded photo: the inbox, then each draft's, newest draft first.
   """
   def uploads do
     Repo.all(
       from p in Photo,
-        left_join: d in assoc(p, :draft),
-        where: is_nil(p.draft_id) or not is_nil(d.folder),
         order_by: [
           desc_nulls_first: p.draft_id,
           asc: p.position,
           asc_nulls_last: p.captured_at,
           asc: p.id
         ],
-        preload: [draft: d]
+        preload: :draft
     )
   end
 
-  def photo_file(%Photo{} = photo), do: photo_file(photo, :original)
-
-  def photo_file(%Photo{} = photo, :original) do
-    safe_file(photo.original_path, photo.original_content_type)
-  end
-
-  def photo_file(%Photo{} = photo, :edited) do
-    safe_file(photo.edited_path, photo.edited_content_type)
-  end
-
   @doc """
-  The directory holding a draft's photo files.
+  The photo's file and content type, or `:error` when there is no file in the photo folder.
   """
-  def draft_dir(%Draft{id: id, folder: folder}) do
-    Path.join([photo_dir(), "drafts", folder || to_string(id)])
-  end
+  def photo_file(%Photo{original_path: relative, original_content_type: type}) do
+    root = Path.expand(photo_dir())
+    path = Path.expand(relative, root)
 
-  def edit_photo(%Photo{} = photo) do
-    if first_photo?(photo) do
-      with :ok <- write_edit(photo),
-           :ok <- Drafts.advance(photo.draft_id) do
-        Drafts.broadcast_changed(photo.draft_id)
-        :ok
-      end
+    if String.starts_with?(path, root <> "/") and File.regular?(path) do
+      {:ok, path, type}
     else
-      :ok
-    end
-  end
-
-  def redo_edits(%Draft{} = draft) do
-    case clear_and_enqueue(draft) do
-      {:ok, draft} ->
-        Drafts.broadcast_changed(draft.id)
-        {:ok, draft}
-
-      {:error, reason} ->
-        {:error, reason}
+      :error
     end
   end
 
   @doc """
-  Turns the first photo's edit a quarter turn clockwise, 90, 180 or 270 degrees, while the pick is open.
+  Where a stored photo path is on disk. Stored paths are relative to the photo folder.
   """
-  def rotate_edit(%Draft{} = draft, degrees) when degrees in [90, 180, 270] do
-    adjust_edit(draft, &[rotation: rem(&1.rotation + degrees, 360)])
-  end
+  def path(relative), do: Path.join(photo_dir(), relative)
 
   @doc """
-  The percentages of the original's brightness an edit can have.
+  The directory holding a draft's photo files, relative to the photo folder.
   """
-  def brightness_range, do: @brightness_range
-
-  @doc """
-  Brightens (1) or darkens (-1) the first photo's edit by one step, while the pick is open.
-  """
-  def brighten_edit(%Draft{} = draft, direction) when direction in [-1, 1] do
-    adjust_edit(draft, fn photo ->
-      percent = photo.brightness_percent + direction * @brightness_step
-      [brightness_percent: percent |> max(@brightness_range.first) |> min(@brightness_range.last)]
-    end)
-  end
-
-  @doc """
-  The photo pick. It also approves the chosen description.
-  """
-  def choose_edit(%Photo{edited_path: nil}, _use_edited), do: {:error, :not_edited}
-
-  def choose_edit(%Photo{} = photo, use_edited) when is_boolean(use_edited) do
-    result =
-      Repo.transaction(fn ->
-        with {:ok, _draft} <- Drafts.approve(photo.draft_id),
-             {:ok, photo} <- update_photo(photo, use_edited: use_edited) do
-          photo
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-
-    with {:ok, photo} <- result do
-      Drafts.broadcast_changed(photo.draft_id)
-      {:ok, photo}
-    end
-  end
+  def draft_path(%Draft{folder: folder}), do: Path.join("drafts", folder)
 
   @doc false
   def update_photo(photo, changes) do
@@ -279,15 +210,15 @@ defmodule Flipper.Photos do
   end
 
   defp store_upload(%{path: upload, content_type: type}) do
-    dir = Path.join(photo_dir(), "inbox")
-    File.mkdir_p!(dir)
-    path = Path.join(dir, Ecto.UUID.generate() <> @upload_extensions[type])
-    File.cp!(upload, path)
+    relative = Path.join("inbox", Ecto.UUID.generate() <> @upload_extensions[type])
+    file = path(relative)
+    File.mkdir_p!(Path.dirname(file))
+    File.cp!(upload, file)
 
     Photo.upload_changeset(%Photo{}, %{
-      original_path: path,
+      original_path: relative,
       original_content_type: type,
-      captured_at: Exif.captured_at(path)
+      captured_at: Exif.captured_at(file)
     })
   end
 
@@ -317,7 +248,7 @@ defmodule Flipper.Photos do
   end
 
   defp original_file(photo) do
-    case photo_file(photo, :original) do
+    case photo_file(photo) do
       {:ok, path, type} -> {:ok, path, type}
       :error -> {:error, "original photo is missing"}
     end
@@ -349,137 +280,6 @@ defmodule Flipper.Photos do
   def broadcast_changed do
     Phoenix.PubSub.broadcast(Flipper.PubSub, @topic, :photos_changed)
   end
-
-  defp clear_and_enqueue(%Draft{id: id}) do
-    Repo.transaction(fn ->
-      case Drafts.lock_draft(id) do
-        %Draft{state: state} = draft when state in ["photos_taken", "photo_edits_drafted"] ->
-          clear_first_edit(draft, first_photo(id))
-
-        _draft ->
-          Repo.rollback(:invalid_transition)
-      end
-    end)
-  end
-
-  # Redo also starts every AI step again.
-  defp clear_first_edit(draft, %Photo{edited_path: path} = photo) when is_binary(path) do
-    clear_edit(photo)
-    {:ok, draft} = Drafts.update_draft(draft, Descriptions.cleared())
-    draft = return_to_photos_taken(draft)
-    Drafts.insert_job(EditPhoto.new(%{photo_id: photo.id}))
-    {:ok, _job} = Descriptions.enqueue(draft)
-    draft
-  end
-
-  defp clear_first_edit(draft, _photo), do: draft
-
-  defp clear_edit(photo) do
-    photo
-    |> Ecto.Changeset.change(%{
-      edited_path: nil,
-      edited_content_type: nil,
-      subject_left: nil,
-      subject_top: nil,
-      subject_width: nil,
-      subject_height: nil
-    })
-    |> Repo.update!()
-  end
-
-  defp return_to_photos_taken(draft) do
-    case Drafts.transition(draft, :photos_taken) do
-      {:ok, draft} -> draft
-      {:error, :invalid_transition} -> draft
-    end
-  end
-
-  defp first_photo?(photo) do
-    case first_photo(photo.draft_id) do
-      %Photo{id: id} -> id == photo.id
-      nil -> false
-    end
-  end
-
-  defp write_edit(%Photo{edited_path: path}) when is_binary(path), do: :ok
-
-  # A new edit starts at the default brightness and rotation.
-  defp write_edit(%Photo{} = photo) do
-    output = Path.join(Path.dirname(photo.original_path), "#{photo.position}-edited.png")
-    photo = Repo.preload(photo, :draft)
-    defaults = Map.take(%Photo{}, [:brightness_percent, :rotation])
-
-    with {:ok, box} <- editor().subject_box(photo.original_path, photo.draft.title),
-         :ok <- editor().render(photo.original_path, output, Map.merge(box, defaults)) do
-      attrs =
-        Map.merge(defaults, %{
-          edited_path: output,
-          edited_content_type: "image/png",
-          subject_left: box.left,
-          subject_top: box.top,
-          subject_width: box.width,
-          subject_height: box.height
-        })
-
-      case photo |> Photo.edit_changeset(attrs) |> Repo.update() do
-        {:ok, _photo} -> :ok
-        {:error, reason} -> {:error, reason}
-      end
-    end
-  end
-
-  # The row is saved first, so a failed render rolls it back.
-  defp adjust_edit(%Draft{id: id}, changes) do
-    result =
-      Repo.transaction(fn ->
-        with %Draft{state: "photo_edits_drafted"} <- Drafts.lock_draft(id),
-             %Photo{edited_path: edited} = photo when is_binary(edited) <- first_photo(id),
-             {:ok, photo} <- update_photo(photo, changes.(photo)),
-             :ok <- render_edit(photo) do
-          :ok
-        else
-          {:error, reason} -> Repo.rollback(reason)
-          _ -> Repo.rollback(:invalid_transition)
-        end
-      end)
-
-    with {:ok, :ok} <- result do
-      Drafts.broadcast_changed(id)
-      :ok
-    end
-  end
-
-  defp render_edit(%Photo{} = photo) do
-    case photo_file(photo, :original) do
-      {:ok, original, _type} ->
-        editor().render(original, photo.edited_path, %{
-          left: photo.subject_left,
-          top: photo.subject_top,
-          width: photo.subject_width,
-          height: photo.subject_height,
-          brightness_percent: photo.brightness_percent,
-          rotation: photo.rotation
-        })
-
-      :error ->
-        {:error, "original photo is missing"}
-    end
-  end
-
-  defp editor, do: Application.fetch_env!(:flipper, :photo_editor)
-
-  defp safe_file(path, type) when is_binary(path) and is_binary(type) do
-    path = Path.expand(path)
-    root = Path.expand(photo_dir())
-
-    if String.starts_with?(path, root <> "/") and File.regular?(path) do
-      {:ok, path, type}
-    else
-      :error
-    end
-  end
-
-  defp safe_file(_path, _type), do: :error
 
   defp photo_dir, do: Application.fetch_env!(:flipper, :photo_dir)
 end

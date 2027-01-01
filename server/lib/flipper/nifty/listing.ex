@@ -1,6 +1,6 @@
 defmodule Flipper.Nifty.Listing do
   @moduledoc """
-  Makes a Nifty draft item, with eBay and Poshmark drafts, from a phone draft. It saves the
+  Makes a Nifty draft item, with eBay and Poshmark drafts, from a draft. It saves the
   item's id as soon as Nifty answers, so sending again continues with the same item. It
   never publishes, and applies edits only to an item whose listings are all drafts.
   """
@@ -18,7 +18,7 @@ defmodule Flipper.Nifty.Listing do
   @unanswered "Nifty gave no answer, so it may have the item. Check Nifty before sending again."
 
   @doc """
-  Sends the draft, and moves it to `finished`. Returns `:ok` or `{:error, message}`.
+  Sends the draft, and moves it to `sent`. Returns `:ok` or `{:error, message}`.
   """
   def send_draft(draft_id) do
     case Repo.get!(Draft, draft_id) do
@@ -37,7 +37,7 @@ defmodule Flipper.Nifty.Listing do
          :ok <- save(client, draft, changes),
          {:ok, item} <- read(client, draft),
          :ok <- has_photos(item) do
-      finish(draft)
+      mark_sent(draft)
     end
   end
 
@@ -211,10 +211,10 @@ defmodule Flipper.Nifty.Listing do
   defp has_photos(%{"imageIds" => [_ | _]}), do: :ok
   defp has_photos(_item), do: {:error, "Nifty shows no photos on the item"}
 
-  defp finish(draft) do
+  defp mark_sent(draft) do
     {:ok, _draft} =
       Repo.transaction(fn ->
-        {:ok, draft} = Drafts.transition(Drafts.lock_draft(draft.id), :finished)
+        {:ok, draft} = Drafts.transition(Drafts.lock_draft(draft.id), :sent)
         {:ok, draft} = Drafts.update_draft(draft, nifty_sent_at: DateTime.utc_now())
         draft
       end)

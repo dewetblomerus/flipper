@@ -7,10 +7,10 @@ defmodule Flipper.ClassifyPhotoTest do
   alias Flipper.Workers.ClassifyPhoto
 
   setup do
-    path = Path.join(Application.fetch_env!(:flipper, :photo_dir), "#{Ecto.UUID.generate()}.jpg")
-    File.mkdir_p!(Path.dirname(path))
-    File.write!(path, "jpeg-bytes")
-    on_exit(fn -> File.rm(path) end)
+    path = "#{Ecto.UUID.generate()}.jpg"
+    File.mkdir_p!(Photos.path("."))
+    File.write!(Photos.path(path), "jpeg-bytes")
+    on_exit(fn -> File.rm(Photos.path(path)) end)
 
     photo = Repo.insert!(%Photo{original_path: path, original_content_type: "image/jpeg"})
     %{photo: photo}
@@ -43,7 +43,7 @@ defmodule Flipper.ClassifyPhotoTest do
     [photo] =
       Photos.save_uploads([%{path: upload, content_type: "image/jpeg", filename: "a.jpg"}])
 
-    on_exit(fn -> File.rm(photo.original_path) end)
+    on_exit(fn -> File.rm(Photos.path(photo.original_path)) end)
     assert_enqueued(worker: ClassifyPhoto, args: %{photo_id: photo.id})
   end
 

@@ -34,8 +34,7 @@ config :flipper,
   photo_dir: Path.expand("../tmp/test_uploads", __DIR__),
   nifty_dir: Path.expand("../tmp/test_nifty", __DIR__),
   nifty_req_options: [plug: {Req.Test, Flipper.Nifty}],
-  nifty_pace_ms: 0,
-  photo_editor: Flipper.Photos.FakeEditor
+  nifty_pace_ms: 0
 
 config :flipper, :anthropic,
   api_key: "test-key",

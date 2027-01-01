@@ -1,16 +1,6 @@
 # Design notes
 
 - Transitions live in one place so the allowed path stays obvious.
-- The photo edit job is independent of other workers.
-- Subject crop uses local Grounding DINO to find the subject, then crops the original. Only the first photo is cropped. The background stays.
-- The subject is the best match for the draft title joined with every match for "product". A "product" match over 80% of the photo's area is the scene and is left out.
-- Only a 3:4 or 4:3 photo is cropped. Any other shape is already cropped and keeps its whole frame.
-- The crop never cuts the subject or adds pixels.
-- The crop keeps a margin of 5% of the subject's longest side, as far as the photo reaches.
-- The crop is as close to square as those two rules and the photo allow.
-- A new edit is 10% brighter than the original. Each brightness step is 10 points, from 50% to 200% of the original.
-- Every change renders the edit from the original: crop to the subject box, then brightness, then rotation. No change builds on an earlier edit.
-- The photo pick also approves the chosen description.
 - Canned descriptions and the prompts live in the database so a person can edit them.
 - Every save in the web UI rewrites that table's JSON file in `server/priv/repo/seeds/`, for git. Seeds fill each empty table from its file, so `mix ecto.reset` restores them. A release uses `SEEDS_DIR` and `/app/bin/seed`.
 - Every page but `/prompts` sends the person to create the first missing prompt, at `/prompts/new?slug=…`.
@@ -19,5 +9,5 @@
 - Calls to Nifty are serial. A call that gets no answer is not repeated.
 - A person reviews each draft before it goes to Nifty, and publishes it there.
 - A refused Nifty sign-in sends nothing until a person reconnects.
-- The automated steps are the photo edit, the description choice, its personalization, the sticky-note reading, the photo grouping, phone draft titles, and the daily Nifty check. Further automations are new states and jobs.
+- The automated steps are the sticky-note reading, the photo grouping, titles, the description choice, its personalization, and the daily Nifty check. Further automations are new states and jobs.
 - Runs on one laptop and serves the LAN. One database holds everything.

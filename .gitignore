@@ -35,11 +35,8 @@ server/priv/static/assets/
 server/npm-debug.log
 server/assets/node_modules/
 
-# Draft photos downloaded from eBay.
+# Photos.
 server/uploads/
-
-# Bytecode from the photo edit script.
-server/priv/__pycache__/
 
 # Secrets some checkouts hold.
 /ebay_cookie*

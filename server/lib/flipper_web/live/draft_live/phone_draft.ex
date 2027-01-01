@@ -1,6 +1,6 @@
 defmodule FlipperWeb.DraftLive.PhoneDraft do
   @moduledoc """
-  The page of a draft made from phone photos: its title, note, item photos, and
+  A draft's page: its title, note, item photos, and
   description, which a person reviews, edits, and sends to Nifty.
   """
 

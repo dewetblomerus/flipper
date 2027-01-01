@@ -11,10 +11,10 @@ defmodule Flipper.Drafts.Decision do
   defstruct [:draft_id, :kind]
 
   # Listed in this order.
-  @kinds [send: "titled", photo_pick: "photo_edits_drafted"]
+  @kinds [send: "titled"]
 
   @doc """
-  Lists pending decisions: drafts to send, then photo picks, oldest draft first in each.
+  Lists pending decisions: drafts to send, oldest first.
   """
   def pending do
     for {kind, state} <- @kinds, id <- draft_ids(kind, state) do
@@ -34,13 +34,10 @@ defmodule Flipper.Drafts.Decision do
     Repo.all(
       from d in in_state(state),
         where:
-          not is_nil(d.folder) and
-            (not is_nil(d.description) or not is_nil(d.description_error) or
-               not is_nil(d.personalization_error))
+          not is_nil(d.description) or not is_nil(d.description_error) or
+            not is_nil(d.personalization_error)
     )
   end
-
-  defp draft_ids(_kind, state), do: Repo.all(in_state(state))
 
   defp in_state(state),
     do: from(d in Draft, where: d.state == ^state, order_by: d.id, select: d.id)
