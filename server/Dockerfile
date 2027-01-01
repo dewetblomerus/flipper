@@ -69,6 +69,9 @@ ENV IMPORT_DRAFTS=false
 
 ENV MIX_ENV="prod"
 
+# Writable by whichever user the container runs as.
+ENV RELEASE_TMP=/tmp
+
 COPY --from=builder --chown=nobody:root /app/_build/${MIX_ENV}/rel/flipper ./
 
 USER nobody

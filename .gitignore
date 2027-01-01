@@ -46,4 +46,5 @@ server/priv/__pycache__/
 
 # Local secrets, such as PUSHOVER_TOKEN and PUSHOVER_USER.
 mise.local.toml
+/.env
 /extension/config.js
