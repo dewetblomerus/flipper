@@ -109,8 +109,9 @@ defmodule Flipper.Descriptions do
       with {:ok, prompt} <- Prompts.body("classification"),
            {:ok, path, type} <- first_photo(draft_id),
            {:ok, canned} <- canned_by_title(),
-           {:ok, title} <-
-             Ai.choose(prompt, Facts.choose(draft), {path, type}, Map.keys(canned)) do
+           facts = Facts.choose(draft),
+           prompt = with_note_rule(prompt, facts),
+           {:ok, title} <- Ai.choose(prompt, facts, {path, type}, Map.keys(canned)) do
         save_choice(draft_id, canned[title])
       end
     end
@@ -130,7 +131,8 @@ defmodule Flipper.Descriptions do
       with :ok <- fits(draft),
            {:ok, prompt} <- Prompts.body("personalization"),
            {:ok, path, type} <- first_photo(draft_id),
-           {:ok, text} <- Ai.personalize(personalize_prompt(prompt, canned), facts, {path, type}),
+           {:ok, text} <-
+             Ai.personalize(personalize_prompt(prompt, canned, facts), facts, {path, type}),
            :ok <- fits(%{draft | personalization: text}) do
         save_personalization(draft_id, canned, text)
       end
@@ -286,14 +288,18 @@ defmodule Flipper.Descriptions do
     PersonalizeDescription.new(%{draft_id: draft_id, canned_description_id: canned_id})
   end
 
-  defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own}) do
+  defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own}, facts) do
     [
       {"Overall Goal & Directions", prompt},
       {"Product Category Information, use only what can apply to this specific product", own},
-      {"System Rules", @personalize_rules}
+      {"System Rules", with_note_rule(@personalize_rules, facts)}
     ]
     |> Enum.reject(fn {_heading, body} -> body in [nil, ""] end)
     |> Enum.map_join("\n\n", fn {heading, body} -> "# #{heading}\n#{body}" end)
+  end
+
+  defp with_note_rule(prompt, facts) do
+    [prompt, Facts.note_rule(facts)] |> Enum.reject(&is_nil/1) |> Enum.join("\n\n")
   end
 
   defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)

@@ -59,13 +59,14 @@ defmodule Flipper.TitlesTest do
     assert {:ok, %{title: "Vintage lamp", state: "titled"}} = write(draft)
     assert_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
 
-    assert_received {:asked, %{"messages" => [%{"content" => content}]}}
+    assert_received {:asked, %{"messages" => [%{"content" => content}], "system" => system}}
+    assert system =~ "Trust the note"
     assert [first, second, %{"type" => "text", "text" => text}] = content
 
     assert Enum.map([first, second], &Base.decode64!(&1["source"]["data"])) ==
              ["jpeg-1", "jpeg-2"]
 
-    assert text == "Note: Chip on base"
+    assert text == "The human listing expert wrote this note: \"Chip on base\""
   end
 
   test "cuts a long title at a word", %{draft: draft} do

@@ -28,6 +28,8 @@ The draft takes the note's SKU and price, and its condition where the words name
 
 One job sends up to 24 item photos, each at most 1568 px on a side, with the note's text and condition and the `title` prompt to Claude. The title is at most 80 characters, and the draft moves to `titled`. `/drafts/:id` shows the title, the note, and the item photos, or Writing title, or the error with Retry. A phone draft has no `ebay_draft_id` and no photo edit.
 
+The title, choice, and personalization calls get the note quoted, as written by the human listing expert, and their system prompts say to trust it over the photos, follow its directions, and never write the SKU, price, or bin numbers.
+
 A titled draft gets its description from the same choice and personalization jobs, prompts, and select as above. Claude is told the title, the note's text, and its condition, where the note has them, and is sent the first item photo, never the note. The blurb's arrival writes `drafts.description`. A changed canned description clears it until the new blurb arrives. The description holds at most 1,500 characters, Nifty's limit. A longer one fails personalization, which shows the error with Retry.
 
 ## Review and send
