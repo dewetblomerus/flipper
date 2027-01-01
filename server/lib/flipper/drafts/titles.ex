@@ -6,10 +6,11 @@ defmodule Flipper.Drafts.Titles do
   import Ecto.Query
 
   alias Flipper.Ai
+  alias Flipper.Descriptions
+  alias Flipper.Descriptions.Facts
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Photos
-  alias Flipper.Photos.Photo
   alias Flipper.Prompts
   alias Flipper.Repo
   alias Flipper.Workers.WriteTitle
@@ -21,7 +22,8 @@ defmodule Flipper.Drafts.Titles do
   @rules "Write one title of at most #{@max_length} characters, in plain text."
 
   @doc """
-  Writes the title and moves the draft to `titled`. A titled draft stays as it is.
+  Writes the title, moves the draft to `titled`, and queues its description. A titled draft
+  stays as it is.
   """
   def write(draft_id) do
     case Repo.get!(Draft, draft_id) do
@@ -85,7 +87,7 @@ defmodule Flipper.Drafts.Titles do
   defp ask(draft_id) do
     with {:ok, prompt} <- Prompts.body("title"),
          {:ok, files} <- files(draft_id),
-         {:ok, title} <- Ai.write_title(prompt <> "\n\n" <> @rules, facts(draft_id), files) do
+         {:ok, title} <- Ai.write_title(prompt <> "\n\n" <> @rules, Facts.note(draft_id), files) do
       save(draft_id, shorten(title))
     end
   end
@@ -102,16 +104,6 @@ defmodule Flipper.Drafts.Titles do
     else
       {:error, "an item photo is missing"}
     end
-  end
-
-  # What the note says, as `{label, value}`. The SKU and price stay out of the title.
-  defp facts(draft_id) do
-    note = Repo.one!(from p in Photo, where: p.draft_id == ^draft_id and p.has_note)
-
-    Enum.reject(
-      [{"Note", note.note_text}, {"Condition", note.note_condition}],
-      fn {_label, value} -> is_nil(value) end
-    )
   end
 
   # A long title is cut at its last whole word.
@@ -132,7 +124,8 @@ defmodule Flipper.Drafts.Titles do
         case Drafts.lock_draft(draft_id) do
           %Draft{state: "grouped"} = draft ->
             {:ok, draft} = Drafts.update_draft(draft, title: title, title_error: nil)
-            {:ok, _draft} = Drafts.transition(draft, :titled)
+            {:ok, draft} = Drafts.transition(draft, :titled)
+            {:ok, _job} = Descriptions.enqueue(draft)
 
           _draft ->
             :ok

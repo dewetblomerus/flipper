@@ -18,8 +18,11 @@ defmodule Flipper.Descriptions do
   alias Flipper.Workers.ChooseDescription
   alias Flipper.Workers.PersonalizeDescription
 
-  # A draft's description can change until its photo pick.
-  @open ~w(photos_taken photo_edits_drafted)
+  # A draft's description can change until its photo pick. A phone draft stays `titled`.
+  @open ~w(titled photos_taken photo_edits_drafted)
+
+  # Nifty's limit on a description's length.
+  @max_length 1500
 
   # Ends every personalization prompt, so no prompt has to carry it.
   @personalize_rules "Write in plain text, with no HTML, markdown, or emoji."
@@ -89,7 +92,8 @@ defmodule Flipper.Descriptions do
       canned_description_id: nil,
       description_error: nil,
       personalization: nil,
-      personalization_error: nil
+      personalization_error: nil,
+      description: nil
     ]
   end
 
@@ -114,7 +118,7 @@ defmodule Flipper.Descriptions do
 
   @doc """
   Asks Claude to personalize the canned description. A result for a description the draft no
-  longer has is dropped.
+  longer has is dropped. A phone draft's description must fit Nifty's limit.
   """
   def personalize(draft_id, canned_id) do
     draft = Draft |> Repo.get!(draft_id) |> Repo.preload(:canned_description)
@@ -123,10 +127,12 @@ defmodule Flipper.Descriptions do
       canned = draft.canned_description
       facts = Facts.personalize(draft) ++ [{"Canned description", canned.body}]
 
-      with {:ok, prompt} <- Prompts.body("personalization"),
+      with :ok <- fits(draft),
+           {:ok, prompt} <- Prompts.body("personalization"),
            {:ok, path, type} <- first_photo(draft_id),
-           {:ok, text} <- Ai.personalize(personalize_prompt(prompt, canned), facts, {path, type}) do
-        save_personalization(draft_id, canned_id, text)
+           {:ok, text} <- Ai.personalize(personalize_prompt(prompt, canned), facts, {path, type}),
+           :ok <- fits(%{draft | personalization: text}) do
+        save_personalization(draft_id, canned, text)
       end
     else
       :ok
@@ -237,13 +243,15 @@ defmodule Flipper.Descriptions do
     end
   end
 
-  defp save_personalization(draft_id, canned_id, text) do
+  defp save_personalization(draft_id, %CannedDescription{id: canned_id} = canned, text) do
     {:ok, saved?} =
       Repo.transaction(fn ->
         draft = lock(draft_id)
 
         if draft.state in @open and due?(draft, canned_id) do
-          {:ok, _draft} = change_draft(draft, personalization: text, personalization_error: nil)
+          changes = [personalization: text, personalization_error: nil]
+          described = %{draft | personalization: text, canned_description: canned}
+          {:ok, _draft} = change_draft(draft, changes ++ phone_description(described))
           true
         else
           false
@@ -256,6 +264,22 @@ defmodule Flipper.Descriptions do
     end
 
     :ok
+  end
+
+  # A phone draft has no photo pick to write its description, so the blurb does.
+  defp phone_description(%Draft{folder: nil}), do: []
+  defp phone_description(draft), do: [description: compose(draft)]
+
+  defp fits(%Draft{folder: nil}), do: :ok
+
+  defp fits(draft) do
+    case String.length(compose(draft)) do
+      length when length <= @max_length ->
+        :ok
+
+      length ->
+        {:error, "the description is #{length} characters, over the limit of #{@max_length}"}
+    end
   end
 
   defp personalize_job(draft_id, canned_id) do

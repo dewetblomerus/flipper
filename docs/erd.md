@@ -85,7 +85,7 @@ erDiagram
 - `draft_snapshots.modules` is a Seller Hub draft's data, keyed by eBay module name. A draft has at most one. Deleting a draft deletes it.
 - `drafts.ebay_draft_id` is the Seller Hub `draft_id`. It is unique. See [Drafts](drafts.md).
 - A draft made from phone photos has a `folder`, the UUIDv7 that names its photo directory. Every draft has a `folder` or an `ebay_draft_id`, and a check constraint enforces that.
-- A phone draft starts in `grouped` and moves to `titled` when Claude writes its title. `title_error` is the last failed title. Retry clears it.
+- A phone draft starts in `grouped` and moves to `titled` when Claude writes its title. It stays `titled` while it is described. `title_error` is the last failed title. Retry clears it.
 - A phone draft's note is its photo with `has_note`, at the last `position`.
 - `photos.position` is unique per draft. Deleting a draft deletes its photos.
 - A photo without a draft is in the uploads inbox. `draft_id` and `position` are both null or both set.
@@ -100,7 +100,7 @@ erDiagram
 - `prompts.slug` is `classification`, `personalization`, `sticky_note`, or `title`. The app reads prompts by slug. The slug is set on create only.
 - `canned_descriptions.personalize_prompt` follows the personalization prompt.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
-- `drafts.description` is the approved text. The pick writes it.
+- `drafts.description` is the canned body and the personalization. The pick writes it, and on a phone draft the personalization does.
 - `drafts.description_error` is the last failed choice. Retry clears it.
 - `drafts.personalization` is Claude's sentences for the chosen description. A new description clears it.
 - `drafts.personalization_error` is the last failed personalization. Retry clears it.

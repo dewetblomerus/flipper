@@ -3,6 +3,7 @@ defmodule FlipperWeb.PhoneDraftTest do
 
   import Phoenix.LiveViewTest
 
+  alias Flipper.Descriptions
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Titles
   alias Flipper.Photos.Photo
@@ -42,6 +43,27 @@ defmodule FlipperWeb.PhoneDraftTest do
 
     view |> element("#retry-title") |> render_click()
     assert has_element?(view, "#title-status")
+  end
+
+  test "shows the description and its progress, errors, and choice", context do
+    %{conn: conn, draft: draft} = context
+    {:ok, canned} = Descriptions.create_canned(%{title: "Lamps", body: "Lit."})
+    draft |> Ecto.Changeset.change(state: "titled", title: "Lamp") |> Repo.update!()
+    {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+    assert has_element?(view, "#description-status", "Choosing description")
+
+    Descriptions.record_error(draft.id, "Claude refused")
+    assert has_element?(view, "#description-error", "Claude refused")
+
+    view |> element("#retry-description") |> render_click()
+    assert has_element?(view, "#description-status", "Choosing description")
+
+    view
+    |> form("#description-form", draft: %{canned_description_id: canned.id})
+    |> render_change()
+
+    assert has_element?(view, "#description-status", "Personalizing")
+    assert has_element?(view, "#description-body", "Lit.")
   end
 
   test "the photos page links grouped photos to their draft", %{conn: conn, draft: draft} do

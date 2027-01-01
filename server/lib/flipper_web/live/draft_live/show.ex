@@ -5,6 +5,7 @@ defmodule FlipperWeb.DraftLive.Show do
   alias Flipper.Drafts
   alias Flipper.Drafts.Titles
   alias Flipper.Photos
+  alias FlipperWeb.DraftLive.Description
   alias FlipperWeb.DraftLive.PhoneDraft
 
   # The photo pick is locked from its approval on.
@@ -13,7 +14,7 @@ defmodule FlipperWeb.DraftLive.Show do
   @impl true
   def render(%{draft: %{folder: folder}} = assigns) when is_binary(folder) do
     ~H"""
-    <PhoneDraft.page draft={@draft} flash={@flash} />
+    <PhoneDraft.page draft={@draft} flash={@flash} form={@description_form} canned={@canned} />
     """
   end
 
@@ -133,42 +134,13 @@ defmodule FlipperWeb.DraftLive.Show do
         <% end %>
       </div>
 
-      <section
+      <Description.section
         :if={@draft.photos != []}
-        id="description"
-        class="mt-8 space-y-3 rounded-xl border border-base-300 p-4"
-      >
-        <h2 class="text-lg font-semibold">Description</h2>
-        <.form
-          :if={not approved?(@draft)}
-          for={@description_form}
-          id="description-form"
-          phx-change="pick_description"
-        >
-          <.input
-            field={@description_form[:canned_description_id]}
-            type="select"
-            label="Canned description"
-            prompt="Choose a description"
-            options={Enum.map(@canned, &{&1.title, &1.id})}
-          />
-        </.form>
-        <p
-          :if={description_status(@draft)}
-          id="description-status"
-          class="flex items-center gap-2 text-sm"
-        >
-          <.icon name="hero-arrow-path" class="size-4 motion-safe:animate-spin" />
-          {description_status(@draft)}
-        </p>
-        <div :if={description_error(@draft)} class="flex items-center gap-4">
-          <p id="description-error" class="text-sm">{description_error(@draft)}</p>
-          <.button id="retry-description" phx-click="retry_description">Retry</.button>
-        </div>
-        <p :if={description(@draft)} id="description-body" class="whitespace-pre-line text-sm">
-          {description(@draft)}
-        </p>
-      </section>
+        draft={@draft}
+        form={@description_form}
+        canned={@canned}
+        locked={approved?(@draft)}
+      />
     </Layouts.app>
     """
   end
@@ -277,26 +249,6 @@ defmodule FlipperWeb.DraftLive.Show do
 
   defp heading(%{title: title}) when title not in [nil, ""], do: title
   defp heading(draft), do: "Draft #{draft.id}"
-
-  # The approved text, or what the pick would save until then.
-  defp description(%{description: text}) when is_binary(text), do: text
-  defp description(%{canned_description: %{}} = draft), do: Descriptions.compose(draft)
-  defp description(_draft), do: nil
-
-  defp description_status(%{description: text}) when is_binary(text), do: nil
-  defp description_status(%{description_error: error}) when is_binary(error), do: nil
-  defp description_status(%{canned_description_id: nil}), do: "Choosing description"
-  defp description_status(%{personalization_error: error}) when is_binary(error), do: nil
-  defp description_status(%{personalization: nil}), do: "Personalizing"
-  defp description_status(_draft), do: nil
-
-  defp description_error(%{description_error: error}) when is_binary(error),
-    do: "Choosing a description failed: #{error}"
-
-  defp description_error(%{personalization_error: error}) when is_binary(error),
-    do: "Personalizing failed: #{error}"
-
-  defp description_error(_draft), do: nil
 
   defp assign_draft(socket, draft) do
     form = to_form(%{"canned_description_id" => draft.canned_description_id}, as: :draft)
