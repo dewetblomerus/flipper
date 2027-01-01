@@ -67,7 +67,7 @@ defmodule FlipperWeb.PhoneDraftTest do
   end
 
   test "the photos page links grouped photos to their draft", %{conn: conn, draft: draft} do
-    {:ok, view, _html} = live(conn, ~p"/photos")
+    {:ok, view, _html} = live(conn, ~p"/photos?drafted=true")
 
     assert has_element?(view, ~s(#photos a[href="/drafts/#{draft.id}"]))
   end
