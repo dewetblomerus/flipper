@@ -12,7 +12,7 @@ The person picks one side of the first photo. That pick is `photos.use_edited`, 
 
 `/drafts` lists each unfinished draft with its first photo, furthest state first, then oldest eBay listing, and updates as drafts change. `/drafts/:id` opens one. `/descriptions` edits the canned descriptions.
 
-`/` shows one pending decision at a time as that draft's page, oldest draft first. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while it is pending, then shows the next. With none pending, it says Nothing to decide until one arrives.
+`/` shows one pending decision at a time as that draft's page: phone drafts to send, then photo picks, oldest draft first in each. A phone draft is offered once its description is written, or has failed. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while its draft stays in that state, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
 ## Shared photos
 
@@ -24,11 +24,17 @@ Each saved photo queues one job that sends it to Claude Haiku with the `sticky_n
 
 In capture order, a sticky note closes the group of item photos before it, and each group becomes a draft in `grouped`. Grouping stops at the first unread photo, which could be a note. Photos after the last note wait in the inbox for a later upload. A note with no item photos before it stays in the inbox, and `/photos` says so. Grouping runs after each photo is read, and each minute.
 
-The draft takes the note's SKU. The note's price, condition, and text stay on its photo, which belongs to the draft and is not one of its item photos. The photos move to `uploads/drafts/<folder>/`, where `folder` is a UUIDv7 saved on the draft. They are linked there first, and leave the inbox once the database points to them.
+The draft takes the note's SKU and price, and its condition where the words name one of Nifty's, such as Like new. The note's own words stay on its photo, which belongs to the draft and is not one of its item photos. The photos move to `uploads/drafts/<folder>/`, where `folder` is a UUIDv7 saved on the draft. They are linked there first, and leave the inbox once the database points to them.
 
-One job sends up to 24 item photos, each at most 1568 px on a side, with the note's text and condition and the `title` prompt to Claude. The title is at most 80 characters, and the draft moves to `titled`, where it stays. `/drafts/:id` shows the title, the note, and the item photos, or Writing title, or the error with Retry. A phone draft has no `ebay_draft_id` and no photo edit.
+One job sends up to 24 item photos, each at most 1568 px on a side, with the note's text and condition and the `title` prompt to Claude. The title is at most 80 characters, and the draft moves to `titled`. `/drafts/:id` shows the title, the note, and the item photos, or Writing title, or the error with Retry. A phone draft has no `ebay_draft_id` and no photo edit.
 
 A titled draft gets its description from the same choice and personalization jobs, prompts, and select as above. Claude is told the title, the note's text, and its condition, where the note has them, and is sent the first item photo, never the note. The blurb's arrival writes `drafts.description`. A changed canned description clears it until the new blurb arrives. The description holds at most 1,500 characters, Nifty's limit. A longer one fails personalization, which shows the error with Retry.
+
+## Review and send
+
+`/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
+
+Send to Nifty needs a title, description, SKU, price, condition, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `finished`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
 
 # To-do
 

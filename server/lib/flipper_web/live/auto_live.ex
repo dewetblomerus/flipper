@@ -46,14 +46,10 @@ defmodule FlipperWeb.AutoLive do
     {:noreply, advance(socket)}
   end
 
-  # Keeps the shown decision while it is pending.
-  defp advance(socket) do
-    pending = Decision.pending()
-
-    if socket.assigns.decision in pending do
-      socket
-    else
-      assign(socket, :decision, List.first(pending))
-    end
+  # Keeps the shown decision while its draft is still there to decide.
+  defp advance(%{assigns: %{decision: decision}} = socket) do
+    if decision && Decision.open?(decision),
+      do: socket,
+      else: assign(socket, :decision, List.first(Decision.pending()))
   end
 end

@@ -46,6 +46,18 @@ defmodule Flipper.Drafts do
     update_state(draft, "titled")
   end
 
+  def transition(%Draft{state: "titled"} = draft, :sending) do
+    update_state(draft, "sending")
+  end
+
+  def transition(%Draft{state: "sending"} = draft, :titled) do
+    update_state(draft, "titled")
+  end
+
+  def transition(%Draft{state: "sending"} = draft, :finished) do
+    update_state(draft, "finished")
+  end
+
   def transition(%Draft{state: "photos_taken"} = draft, :photo_edits_drafted) do
     update_state(draft, "photo_edits_drafted")
   end

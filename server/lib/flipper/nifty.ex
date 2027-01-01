@@ -53,17 +53,50 @@ defmodule Flipper.Nifty do
   end
 
   defp read do
-    with {:ok, token} <- access_token(),
-         {:ok, client} <- Mcp.connect(token),
-         {:ok, _result} <- Mcp.call_tool(client, @check_tool, %{}) do
+    with {:ok, client} <- connect(),
+         {:ok, _data} <- call(client, @check_tool, %{}) do
       :ok
     else
-      # `access_token/0` has saved its own refusal.
-      {:error, :refused} -> :ok
-      {:error, {:refused, reason}} -> refuse(reason)
+      # The refusal is saved, and has alerted.
+      {:error, {:refused, _reason}} -> :ok
       {:error, reason} -> {:error, reason}
     end
   end
+
+  @doc """
+  Opens a session with the saved sign-in. Without a working one it sends nothing.
+  """
+  def connect do
+    case status() do
+      {:connected, _since} ->
+        with {:ok, token} <- access_token(), do: token |> Mcp.connect() |> noting_refusal()
+
+      {:refused, reason} ->
+        {:error, {:refused, reason}}
+
+      :disconnected ->
+        {:error, "Nifty isn't connected"}
+    end
+  end
+
+  @doc """
+  Calls one tool after a pause, and returns its data.
+  """
+  def call(client, tool, arguments) do
+    Process.sleep(Application.get_env(:flipper, :nifty_pace_ms, 1_000))
+
+    case client |> Mcp.call_tool(tool, arguments) |> noting_refusal() do
+      {:ok, result} -> {:ok, result["structuredContent"] || %{}}
+      error -> error
+    end
+  end
+
+  defp noting_refusal({:error, {:refused, reason}} = error) do
+    refuse(reason)
+    error
+  end
+
+  defp noting_refusal(result), do: result
 
   defp access_token do
     OAuth.locked(fn ->
@@ -73,7 +106,7 @@ defmodule Flipper.Nifty do
 
         {:error, {:refused, reason}} ->
           save_refusal(reason)
-          {:error, :refused}
+          {:error, {:refused, reason}}
 
         {:error, reason} ->
           {:error, reason}

@@ -16,7 +16,8 @@ config :flipper,
 
 config :flipper, Oban,
   repo: Flipper.Repo,
-  queues: [photos: 2, ai: 1, upkeep: 1],
+  # Sends to Nifty are serial.
+  queues: [photos: 2, ai: 1, upkeep: 1, nifty: 1],
   cron: [
     crontab: [
       {"@daily", Flipper.Workers.CheckNifty},

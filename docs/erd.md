@@ -23,6 +23,12 @@ erDiagram
         string sku
         string state "not null"
         datetime listed_at
+        decimal price
+        string condition
+        string nifty_item_id
+        string nifty_error
+        datetime nifty_create_started_at
+        datetime nifty_sent_at
         bigint canned_description_id FK
         text description
         string description_error
@@ -78,7 +84,7 @@ erDiagram
 ## Notes
 
 - Primary keys are `bigint`. Timestamps are UTC instants (`utc_datetime_usec`).
-- `drafts.state` is the current state name: `started`, `awaiting_sku`, `grouped`, `titled`, `photos_taken`, `photo_edits_drafted`, `photo_edits_approved`, `finished`. Allowed moves live in code. A transition adds a state name or returns to an earlier one. Drafts already past that point stay where they are.
+- `drafts.state` is the current state name: `started`, `awaiting_sku`, `grouped`, `titled`, `sending`, `photos_taken`, `photo_edits_drafted`, `photo_edits_approved`, `finished`. Allowed moves live in code. A transition adds a state name or returns to an earlier one. Drafts already past that point stay where they are.
 - A draft in `started` or `awaiting_sku` has no photos. `title` and `sku` may be empty.
 - `drafts.sku` is the item's Custom label.
 - `drafts.listed_at` is when eBay created the draft, and may be null.
@@ -86,6 +92,8 @@ erDiagram
 - `drafts.ebay_draft_id` is the Seller Hub `draft_id`. It is unique. See [Drafts](drafts.md).
 - A draft made from phone photos has a `folder`, the UUIDv7 that names its photo directory. Every draft has a `folder` or an `ebay_draft_id`, and a check constraint enforces that.
 - A phone draft starts in `grouped` and moves to `titled` when Claude writes its title. It stays `titled` while it is described. `title_error` is the last failed title. Retry clears it.
+- A phone draft's `price` and `condition` come from its note, and a person can edit them. `condition` is one of Nifty's values.
+- `nifty_item_id` is the Nifty item. `nifty_create_started_at` without it means a create got no answer. `nifty_error` is the last failed send, and `nifty_sent_at` is when the draft was sent.
 - A phone draft's note is its photo with `has_note`, at the last `position`.
 - `photos.position` is unique per draft. Deleting a draft deletes its photos.
 - A photo without a draft is in the uploads inbox. `draft_id` and `position` are both null or both set.

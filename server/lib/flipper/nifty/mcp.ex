@@ -46,8 +46,11 @@ defmodule Flipper.Nifty.Mcp do
 
   def call_tool(client, name, arguments) do
     case request(client, "tools/call", %{name: name, arguments: arguments}) do
-      {:ok, %{"isError" => true} = result} -> {:error, "#{name} failed: #{text(result)}"}
-      other -> other
+      {:ok, %{"isError" => true} = result} ->
+        {:error, {:rejected, "#{name} failed: #{text(result)}"}}
+
+      other ->
+        other
     end
   end
 
@@ -99,9 +102,14 @@ defmodule Flipper.Nifty.Mcp do
   # The answer is one JSON message, or an event stream that holds it.
   defp result(%{body: body}, id) do
     case body |> messages() |> Enum.find(&(&1["id"] == id)) do
-      %{"result" => result} -> {:ok, result}
-      %{"error" => error} -> {:error, "Nifty error #{error["code"]}: #{error["message"]}"}
-      _ -> {:error, "Nifty sent no answer"}
+      %{"result" => result} ->
+        {:ok, result}
+
+      %{"error" => error} ->
+        {:error, {:rejected, "Nifty error #{error["code"]}: #{error["message"]}"}}
+
+      _ ->
+        {:error, "Nifty sent no answer"}
     end
   end
 

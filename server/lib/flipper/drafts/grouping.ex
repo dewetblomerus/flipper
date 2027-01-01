@@ -7,6 +7,7 @@ defmodule Flipper.Drafts.Grouping do
   import Ecto.Query
 
   alias Flipper.Drafts
+  alias Flipper.Drafts.Condition
   alias Flipper.Drafts.Draft
   alias Flipper.Photos
   alias Flipper.Photos.Photo
@@ -87,7 +88,12 @@ defmodule Flipper.Drafts.Grouping do
 
       draft =
         draft
-        |> Ecto.Changeset.change(state: "grouped", sku: note.note_sku)
+        |> Ecto.Changeset.change(
+          state: "grouped",
+          sku: note.note_sku,
+          price: note.note_price,
+          condition: Condition.from_note(note.note_condition)
+        )
         |> Repo.insert!()
 
       moves
