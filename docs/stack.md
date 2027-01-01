@@ -8,3 +8,4 @@
 - Anthropic Messages API, called with Req, chooses and personalizes the canned description. The server does not start without `ANTHROPIC_API_KEY`.
 - Pushover sends the cookie alert. A Chrome [extension](../extension/README.md) saves the eBay cookie.
 - Runs with `mix phx.server` on one laptop and serves the LAN.
+- Builds as a Docker [release](../server/README.md#production).

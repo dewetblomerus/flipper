@@ -26,3 +26,9 @@ jobs:
         working-directory: server
       - run: mix precommit.ci
         working-directory: server
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build server
