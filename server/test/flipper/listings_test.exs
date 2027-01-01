@@ -3,6 +3,7 @@ defmodule Flipper.ListingsTest do
   use Flipper.DataCase, async: false
   use Oban.Testing, repo: Flipper.Repo
 
+  alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Drafts.Sending
   alias Flipper.Fixtures
@@ -72,6 +73,16 @@ defmodule Flipper.ListingsTest do
     assert %Draft{ebay_category_id: "e2", shipping_policy_id: "111"} = Repo.reload!(draft)
   end
 
+  test "a shipping policy picked while Claude is asked stays", %{draft: draft} do
+    connect()
+    NiftyStub.stub()
+    stub_claude(fn -> Drafts.update_draft(Repo.reload!(draft), shipping_policy_id: "111") end)
+
+    :ok = fill(draft)
+
+    assert %Draft{shipping_policy_id: "111", listing_attributes: %{}} = Repo.reload!(draft)
+  end
+
   test "only an offered category can be picked", %{draft: draft} do
     connect()
     NiftyStub.stub()
@@ -96,8 +107,10 @@ defmodule Flipper.ListingsTest do
   end
 
   # The first question set picks categories, the second fills the fields.
-  defp stub_claude do
+  defp stub_claude(meanwhile \\ fn -> :ok end) do
     Req.Test.stub(Flipper.Ai, fn conn ->
+      meanwhile.()
+
       answer = %{
         "ebay" => "Home > Lamps > Work Lights",
         "poshmark" => "Home > Decor > Lanterns",

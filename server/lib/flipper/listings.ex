@@ -254,14 +254,13 @@ defmodule Flipper.Listings do
         if draft.state == "titled" and categories(draft) == categories(asked) do
           choices = Map.put(draft.listing_choices || %{}, "shipping", filled.shipping_choices)
 
-          {:ok, _draft} =
-            Drafts.update_draft(draft,
-              listing_choices: choices,
-              listing_attributes: filled.attributes,
-              listing_error: nil,
-              shipping_policy_id: filled.shipping_policy_id,
-              shipping_policy: filled.shipping_policy
-            )
+          changes = [
+            listing_choices: choices,
+            listing_attributes: filled.attributes,
+            listing_error: nil
+          ]
+
+          {:ok, _draft} = Drafts.update_draft(draft, changes ++ shipping(draft, asked, filled))
 
           true
         else
@@ -272,6 +271,12 @@ defmodule Flipper.Listings do
     if saved?, do: Drafts.broadcast_changed(asked.id)
     :ok
   end
+
+  # A policy a person picked while Claude was asked stays.
+  defp shipping(%{shipping_policy_id: id}, %{shipping_policy_id: id}, filled),
+    do: [shipping_policy_id: filled.shipping_policy_id, shipping_policy: filled.shipping_policy]
+
+  defp shipping(_draft, _asked, _filled), do: []
 
   defp categories(draft), do: {draft.ebay_category_id, draft.poshmark_category_id}
 
