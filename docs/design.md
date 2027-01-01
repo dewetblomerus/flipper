@@ -17,6 +17,7 @@
 - Claude answers in a JSON schema, so a choice is always an existing canned title.
 - `Descriptions.compose/1` alone builds `drafts.description`: the canned body, then Claude's personalization.
 - Calls to Nifty are serial. A call that gets no answer is not repeated.
+- A person reviews each draft before it goes to Nifty, and publishes it there.
 - A refused Nifty sign-in sends nothing until a person reconnects.
 - The automated steps are the photo edit, the description choice, its personalization, the sticky-note reading, the photo grouping, phone draft titles, and the daily Nifty check. Further automations are new states and jobs.
 - Runs on one laptop and serves the LAN. One database holds everything.

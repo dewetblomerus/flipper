@@ -1,12 +1,13 @@
 defmodule Flipper.Workers.RecordLostClassifications do
   @moduledoc """
-  Records an error on each unread photo and untitled draft with no job left to finish it,
-  so a person can retry it.
+  Records an error on each unread photo, untitled draft, and unsent draft with no job left
+  to finish it, so a person can retry it.
   """
 
   # The next minute's run is the retry.
   use Oban.Worker, queue: :upkeep, max_attempts: 1
 
+  alias Flipper.Drafts.Sending
   alias Flipper.Drafts.Titles
   alias Flipper.Photos
 
@@ -17,5 +18,6 @@ defmodule Flipper.Workers.RecordLostClassifications do
   def perform(_job) do
     Photos.record_lost_classifications()
     Titles.record_lost()
+    Sending.record_lost()
   end
 end

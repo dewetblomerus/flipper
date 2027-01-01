@@ -12,6 +12,20 @@ Until a person connects, every page shows a Connect Nifty banner.
 
 A daily job makes one read call, which finds a dead sign-in. Nifty refuses a sign-in by answering a token refresh with 400 or 401, or a call with 401. Flipper then shows a Reconnect Nifty banner on every page, sends one Pushover alert, and sends Nifty nothing until a person reconnects.
 
+## Sending a draft
+
+Send to Nifty makes one item with eBay and Poshmark drafts:
+
+1. `create_draft_item` with the title, description, condition, price, and SKU. The item id is saved as soon as Nifty answers.
+2. `get_photo_upload_url` and a `PUT` for each item photo, never the note. HEIC is converted to JPEG.
+3. A read that confirms every listing is a draft.
+4. `edit_item`, then `apply_item_edits_action` unless it would republish.
+5. A read that confirms the photos.
+
+Category, shipping, policies, and Poshmark's size and original price are filled in Nifty, where a person publishes.
+
+Sends are serial, with a second between calls. Nothing is retried on its own. Sending again reuses the saved item, and stages the draft's current fields. A create with no answer may have made the item, so the page asks a person to check Nifty before sending again.
+
 ## Command line
 
 `mix nifty` runs from `server/` and does not start Flipper. It shares the dev sign-in. Tool schemas and the check log sit beside it.
@@ -36,3 +50,8 @@ mix nifty call search_categories args.json
 - `photos` in `edit_item` is the whole list, in display order.
 - Category and policies are set on each marketplace listing. Poshmark also needs an original price.
 - `set_ready_to_list_action` succeeds only when every draft could publish. It publishes nothing.
+
+# To-do
+
+- Suggest each listing's category and fill its required attributes.
+- Delete a sent draft's photo folder 7 days after `nifty_sent_at`.

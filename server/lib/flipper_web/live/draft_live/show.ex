@@ -3,6 +3,7 @@ defmodule FlipperWeb.DraftLive.Show do
 
   alias Flipper.Descriptions
   alias Flipper.Drafts
+  alias Flipper.Drafts.Sending
   alias Flipper.Drafts.Titles
   alias Flipper.Photos
   alias FlipperWeb.DraftLive.Description
@@ -14,7 +15,13 @@ defmodule FlipperWeb.DraftLive.Show do
   @impl true
   def render(%{draft: %{folder: folder}} = assigns) when is_binary(folder) do
     ~H"""
-    <PhoneDraft.page draft={@draft} flash={@flash} form={@description_form} canned={@canned} />
+    <PhoneDraft.page
+      draft={@draft}
+      flash={@flash}
+      form={@description_form}
+      canned={@canned}
+      edit_form={@edit_form}
+    />
     """
   end
 
@@ -159,6 +166,7 @@ defmodule FlipperWeb.DraftLive.Show do
      socket
      |> assign(:page_title, "Show Draft")
      |> assign(:canned, Descriptions.list_canned())
+     |> assign(:edit_form, nil)
      |> assign_draft(draft)}
   end
 
@@ -175,6 +183,44 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   def handle_event("pick_description", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("edit", _params, socket) do
+    {:noreply, assign(socket, :edit_form, edit_form(Sending.change(socket.assigns.draft)))}
+  end
+
+  def handle_event("cancel_edit", _params, socket),
+    do: {:noreply, assign(socket, :edit_form, nil)}
+
+  def handle_event("validate_edit", %{"edit" => params}, socket) do
+    changeset = Sending.change(socket.assigns.draft, params)
+    {:noreply, assign(socket, :edit_form, edit_form(%{changeset | action: :validate}))}
+  end
+
+  def handle_event("save_edit", %{"edit" => params}, socket) do
+    case Sending.update(socket.assigns.draft.id, params) do
+      {:ok, _draft} ->
+        {:noreply, socket |> assign(:edit_form, nil) |> reload()}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply, assign(socket, :edit_form, edit_form(changeset))}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "This draft can't be edited right now.")}
+    end
+  end
+
+  def handle_event(event, _params, socket) when event in ["send", "send_again"] do
+    id = socket.assigns.draft.id
+
+    result =
+      if event == "send", do: Sending.send_to_nifty(id), else: Sending.send_again(id)
+
+    case result do
+      {:ok, _draft} -> {:noreply, reload(socket)}
+      {:error, reason} -> {:noreply, put_flash(socket, :error, send_error(reason))}
+    end
+  end
 
   @impl true
   def handle_event("retry_title", _params, socket) do
@@ -236,6 +282,12 @@ defmodule FlipperWeb.DraftLive.Show do
       photo -> save_choice(socket, draft, photo, choice == "true")
     end
   end
+
+  defp edit_form(changeset), do: to_form(changeset, as: :edit)
+
+  defp send_error(:incomplete), do: "Fill in what's missing first."
+  defp send_error(:photo_count), do: "Nifty takes 1 to 24 photos."
+  defp send_error(_reason), do: "Could not send the draft."
 
   defp editable?(%{photos: [first | _]} = draft) do
     is_binary(first.edited_path) and not approved?(draft)

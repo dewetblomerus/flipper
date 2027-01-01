@@ -129,7 +129,7 @@ defmodule Mix.Tasks.Nifty do
     end
   end
 
-  defp text({:refused, message}), do: message
+  defp text({_kind, message}), do: message
   defp text(message), do: message
 
   defp timestamp, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()

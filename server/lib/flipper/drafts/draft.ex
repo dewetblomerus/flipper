@@ -2,8 +2,8 @@ defmodule Flipper.Drafts.Draft do
   use Ecto.Schema
 
   # Every state, the least far along first.
-  @states ~w(started awaiting_sku grouped titled photos_taken photo_edits_drafted
-             photo_edits_approved finished)
+  @states ~w(started awaiting_sku grouped titled sending photos_taken
+             photo_edits_drafted photo_edits_approved finished)
 
   schema "drafts" do
     field :ebay_draft_id, :string
@@ -13,6 +13,13 @@ defmodule Flipper.Drafts.Draft do
     field :folder, :string
     field :sku, :string
     field :state, :string
+    field :price, :decimal
+    # One of `Flipper.Drafts.Condition.values/0`.
+    field :condition, :string
+    field :nifty_item_id, :string
+    field :nifty_error, :string
+    field :nifty_create_started_at, :utc_datetime_usec
+    field :nifty_sent_at, :utc_datetime_usec
     field :listed_at, :utc_datetime_usec
     field :description, :string
     field :description_error, :string

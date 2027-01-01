@@ -28,7 +28,7 @@ defmodule FlipperWeb.PhoneDraftTest do
     {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
 
     assert has_element?(view, "#note", "Box 4")
-    assert has_element?(view, "#note", "A-1")
+    assert has_element?(view, "#listing-details", "A-1")
     assert has_element?(view, "#item-photos #photo-#{context.item.id}")
     refute has_element?(view, "#item-photos #photo-#{context.note.id}")
     refute has_element?(view, "#description")
