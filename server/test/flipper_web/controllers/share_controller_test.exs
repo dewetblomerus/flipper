@@ -84,6 +84,11 @@ defmodule FlipperWeb.ShareControllerTest do
     assert html =~ "1 photo skipped"
   end
 
+  test "pages link the manifest by the name that is served", %{conn: conn} do
+    page = conn |> get("/share") |> html_response(200)
+    assert page =~ ~s(<link rel="manifest" href="/manifest.webmanifest")
+  end
+
   test "the manifest shares the accepted types to this route", %{conn: conn} do
     manifest = conn |> get("/manifest.webmanifest") |> response(200) |> Jason.decode!()
 
