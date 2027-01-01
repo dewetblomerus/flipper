@@ -19,7 +19,7 @@ defmodule FlipperWeb.DraftLive.Index do
         <:col :let={{_id, draft}} label="">
           <img
             :if={photo = first_photo(draft)}
-            src={~p"/photos/#{photo}"}
+            src={~p"/photos/#{photo}/original"}
             alt=""
             class="size-12 rounded object-cover"
           />

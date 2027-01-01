@@ -30,9 +30,11 @@ defmodule FlipperWeb.DraftLiveTest do
 
       {:ok, _index_live, html} = live(conn, ~p"/drafts")
 
-      assert html =~ ~s(src="#{~p"/photos/#{first}"}")
-      refute html =~ ~s(src="#{~p"/photos/#{later}"}")
-      assert html =~ ~r/src="#{Regex.escape(~p"/photos/#{first}")}"[\s\S]*#{draft.ebay_draft_id}/
+      assert html =~ ~s(src="#{~p"/photos/#{first}/original"}")
+      refute html =~ ~s(src="#{~p"/photos/#{later}/original"}")
+
+      assert html =~
+               ~r/src="#{Regex.escape(~p"/photos/#{first}/original")}"[\s\S]*#{draft.ebay_draft_id}/
     end
   end
 
@@ -68,7 +70,7 @@ defmodule FlipperWeb.DraftLiveTest do
       draft = Fixtures.photo_draft()
 
       photo = hd(Drafts.get_draft!(draft.id).photos)
-      conn = get(conn, ~p"/photos/#{photo}")
+      conn = get(conn, ~p"/photos/#{photo}/original")
 
       assert conn.status == 200
       assert ["image/jpeg" <> _] = get_resp_header(conn, "content-type")

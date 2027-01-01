@@ -20,6 +20,8 @@ Chrome on Android installs Flipper from `manifest.webmanifest`, which puts Flipp
 
 Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox. Its Show photos in drafts switch, off by default and kept in the URL as `?drafted=true`, adds the photos of phone drafts after the inbox, each with a link to its draft. The page shows each photo as Reading, Item, Note with those details, or the error with Retry. Each minute, an unread photo with no job left to run it gets an error, so Retry shows. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
 
+Each inbox photo can be deleted: one from its page, `/photos/:id`, or several by selecting them on `/photos`. Both ask for confirmation, then remove the photo and its file for good. A draft's photos cannot be deleted.
+
 ## Phone drafts
 
 In capture order, a sticky note closes the group of item photos before it, and each group becomes a draft in `grouped`. Grouping stops at the first unread photo, which could be a note. Photos after the last note wait in the inbox for a later upload. A note with no item photos before it stays in the inbox, and `/photos` says so. Grouping runs after each photo is read, and each minute.

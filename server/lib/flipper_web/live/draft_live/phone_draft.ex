@@ -137,7 +137,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
         id="note"
         class="flex gap-4 rounded-xl border border-base-300 p-4"
       >
-        <img src={~p"/photos/#{note}"} alt="Sticky note" class="w-32 self-start rounded-lg" />
+        <img src={~p"/photos/#{note}/original"} alt="Sticky note" class="w-32 self-start rounded-lg" />
         <div class="space-y-2 text-sm">
           <p class="whitespace-pre-line">{note.note_text}</p>
           <p :if={note.note_condition}>Condition on the note: {note.note_condition}</p>
@@ -148,7 +148,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
         <img
           :for={photo <- @items}
           id={"photo-#{photo.id}"}
-          src={~p"/photos/#{photo}"}
+          src={~p"/photos/#{photo}/original"}
           alt={"Photo #{photo.position}"}
           loading="lazy"
           class="aspect-square w-full rounded-lg bg-base-200 object-contain"

@@ -58,4 +58,88 @@ defmodule FlipperWeb.PhotoLiveTest do
     view |> element("#retry-#{photo.id}") |> render_click()
     assert has_element?(view, "#photos", "Reading")
   end
+
+  defp drafted_photo do
+    draft = Repo.insert!(%Draft{folder: Ecto.UUID.generate(), state: "grouped"})
+    photo(draft_id: draft.id, position: 1)
+  end
+
+  defp file_photo do
+    dir = Path.join(Application.fetch_env!(:flipper, :photo_dir), "inbox")
+    File.mkdir_p!(dir)
+    path = Path.join(dir, Ecto.UUID.generate() <> ".jpg")
+    File.write!(path, "jpg")
+    photo(original_path: path)
+  end
+
+  test "deletes a photo and its file from its page", %{conn: conn} do
+    photo = file_photo()
+    {:ok, view, _html} = live(conn, ~p"/photos/#{photo}")
+
+    view |> element("#delete-photo") |> render_click()
+
+    assert_redirect(view, ~p"/photos")
+    refute Repo.get(Photo, photo.id)
+    refute File.exists?(photo.original_path)
+  end
+
+  test "offers no delete for a photo in a draft", %{conn: conn} do
+    photo = drafted_photo()
+    {:ok, view, _html} = live(conn, ~p"/photos/#{photo}")
+
+    assert has_element?(view, "#photo-draft")
+    refute has_element?(view, "#delete-photo")
+
+    render_click(view, "delete")
+    assert Repo.get(Photo, photo.id)
+  end
+
+  test "leaves the page of a photo deleted elsewhere", %{conn: conn} do
+    photo = photo([])
+    {:ok, view, _html} = live(conn, ~p"/photos/#{photo}")
+
+    Photos.delete_inbox_photos([photo.id])
+
+    assert_redirect(view, ~p"/photos")
+  end
+
+  test "deletes the selected photos", %{conn: conn} do
+    [first, second, kept] = [file_photo(), file_photo(), file_photo()]
+    {:ok, view, _html} = live(conn, ~p"/photos")
+    refute has_element?(view, "#delete-selected")
+
+    view |> element("#select-#{first.id}") |> render_click()
+    view |> element("#select-#{second.id}") |> render_click()
+    assert has_element?(view, "#delete-selected", "Delete 2 photos")
+
+    view |> element("#delete-selected") |> render_click()
+
+    refute has_element?(view, "#photos-#{first.id}")
+    refute has_element?(view, "#photos-#{second.id}")
+    assert has_element?(view, "#photos-#{kept.id}")
+    refute has_element?(view, "#delete-selected")
+    refute File.exists?(first.original_path)
+    assert File.exists?(kept.original_path)
+  end
+
+  test "keeps a photo that joins a draft after it is selected", %{conn: conn} do
+    photo = photo([])
+    {:ok, view, _html} = live(conn, ~p"/photos?drafted=true")
+    view |> element("#select-#{photo.id}") |> render_click()
+
+    draft = Repo.insert!(%Draft{folder: Ecto.UUID.generate(), state: "grouped"})
+    {:ok, _photo} = Photos.update_photo(photo, draft_id: draft.id, position: 1)
+
+    render_click(view, "delete_selected")
+
+    assert Repo.get(Photo, photo.id)
+    refute has_element?(view, "#select-#{photo.id}")
+  end
+
+  test "ignores the classification of a deleted photo" do
+    photo = photo([])
+    Photos.delete_inbox_photos([photo.id])
+
+    assert Photos.classify(photo.id) == :ok
+  end
 end
