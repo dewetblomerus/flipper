@@ -13,13 +13,25 @@ defmodule FlipperWeb.Router do
     plug :put_secure_browser_headers
   end
 
+  # A share from Android carries no CSRF token. ShareController refuses other sites.
+  pipeline :share do
+    plug :accepts, ["html"]
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
   end
 
   scope "/", FlipperWeb do
+    pipe_through :share
+
+    post "/share", ShareController, :create
+  end
+
+  scope "/", FlipperWeb do
     pipe_through :browser
 
+    get "/share", ShareController, :show
     get "/photos/:id/edited", PhotoController, :edited
     get "/photos/:id", PhotoController, :show
 
