@@ -45,6 +45,8 @@ defmodule FlipperWeb.Router do
       live "/drafts/new", DraftLive.Form, :new
       live "/drafts/:id", DraftLive.Show, :show
 
+      live "/photos", PhotoLive.Index, :index
+
       live "/descriptions", DescriptionLive.Index, :index
       live "/descriptions/new", DescriptionLive.Form, :new
       live "/descriptions/:id/edit", DescriptionLive.Form, :edit

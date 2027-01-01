@@ -8,7 +8,10 @@ defmodule FlipperWeb.PromptLive.Form do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash}>
-      <.header>{@page_title}</.header>
+      <.header>
+        {@page_title}
+        <:subtitle>{Prompts.description(@form[:slug].value)}</:subtitle>
+      </.header>
 
       <.form for={@form} id="prompt-form" phx-change="validate" phx-submit="save">
         <.input :if={@live_action == :new} field={@form[:slug]} type="text" label="Slug" />

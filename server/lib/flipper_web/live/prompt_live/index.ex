@@ -11,6 +11,7 @@ defmodule FlipperWeb.PromptLive.Index do
 
       <.table id="prompts" rows={@streams.prompts}>
         <:col :let={{_id, prompt}} label="Slug">{prompt.slug}</:col>
+        <:col :let={{_id, prompt}} label="Description">{Prompts.description(prompt.slug)}</:col>
         <:col :let={{_id, prompt}} label="Body">
           <span class="line-clamp-2">{prompt.body}</span>
         </:col>

@@ -19,6 +19,12 @@ defmodule Flipper.Photos.Photo do
     field :use_edited, :boolean
     field :edited_ebay_url, :string
     field :replaced_on_ebay_at, :utc_datetime_usec
+    field :has_note, :boolean
+    field :note_text, :string
+    field :note_sku, :string
+    field :note_price, :decimal
+    field :note_condition, :string
+    field :classification_error, :string
 
     timestamps(type: :utc_datetime_usec)
   end
