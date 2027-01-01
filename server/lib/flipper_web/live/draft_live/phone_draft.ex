@@ -6,6 +6,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
 
   use FlipperWeb, :html
 
+  alias Flipper.Drafts
   alias Flipper.Drafts.Condition
   alias Flipper.Drafts.Sending
   alias FlipperWeb.DraftLive.Description
@@ -53,6 +54,14 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
             disabled={@missing != []}
           >
             Not in Nifty, send again
+          </.button>
+          <.button
+            :if={Drafts.deletable?(@draft) and is_nil(@edit_form)}
+            id="delete-draft"
+            phx-click="delete"
+            data-confirm="Delete this draft and its photos?"
+          >
+            Delete
           </.button>
           <.button navigate={~p"/drafts"}>
             <.icon name="hero-arrow-left" />

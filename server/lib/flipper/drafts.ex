@@ -1,6 +1,6 @@
 defmodule Flipper.Drafts do
   @moduledoc """
-  Lists drafts and moves them through their states.
+  Lists drafts, moves them through their states, and deletes them on request.
   """
 
   import Ecto.Query
@@ -34,12 +34,30 @@ defmodule Flipper.Drafts do
     )
   end
 
-  def get_draft!(id) do
-    photos = from p in Photo, order_by: p.position
+  def get_draft!(id), do: Draft |> Repo.get!(id) |> preload_page()
 
-    Draft
-    |> Repo.get!(id)
-    |> Repo.preload([:canned_description, photos: photos])
+  def get_draft(id), do: Draft |> Repo.get(id) |> preload_page()
+
+  @doc """
+  Whether a person can delete the draft. One being sent to Nifty stays until the send ends.
+  """
+  def deletable?(%Draft{state: state}), do: state != "sending"
+
+  @doc """
+  Deletes the deletable drafts among `ids`, with their photos, files, and jobs, and returns
+  how many.
+  """
+  def delete_drafts(ids) do
+    {:ok, {drafts, photo_ids}} = Repo.transaction(fn -> delete_rows(ids) end)
+
+    if drafts != [] do
+      cancel_jobs(Enum.map(drafts, & &1.id), photo_ids)
+      Enum.each(drafts, &File.rm_rf(Photos.draft_dir(&1)))
+      Enum.each(drafts, &broadcast_changed(&1.id))
+      Photos.broadcast_changed()
+    end
+
+    length(drafts)
   end
 
   def transition(%Draft{state: "grouped"} = draft, :titled) do
@@ -122,6 +140,31 @@ defmodule Flipper.Drafts do
       {:ok, _job} -> :ok
       {:error, reason} -> Repo.rollback(reason)
     end
+  end
+
+  defp preload_page(draft) do
+    photos = from p in Photo, order_by: p.position
+    Repo.preload(draft, [:canned_description, photos: photos])
+  end
+
+  # The lock keeps a send from starting on a draft being deleted.
+  defp delete_rows(ids) do
+    drafts =
+      from(d in Draft, where: d.id in ^ids, lock: "FOR UPDATE")
+      |> Repo.all()
+      |> Enum.filter(&deletable?/1)
+
+    ids = Enum.map(drafts, & &1.id)
+    photo_ids = Repo.all(from p in Photo, where: p.draft_id in ^ids, select: p.id)
+    Repo.delete_all(from d in Draft, where: d.id in ^ids)
+    {drafts, photo_ids}
+  end
+
+  defp cancel_jobs(draft_ids, photo_ids) do
+    Oban.Job
+    |> where([j], fragment("(?->>'draft_id')::bigint", j.args) in ^draft_ids)
+    |> or_where([j], fragment("(?->>'photo_id')::bigint", j.args) in ^photo_ids)
+    |> Oban.cancel_all_jobs()
   end
 
   defp update_state(draft, state), do: update_draft(draft, state: state)

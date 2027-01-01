@@ -333,6 +333,7 @@ defmodule FlipperWeb.CoreComponents do
 
   slot :col, required: true do
     attr :label, :string
+    attr :clickable, :boolean
   end
 
   slot :action, doc: "the slot for showing user actions in the last table column"
@@ -357,8 +358,8 @@ defmodule FlipperWeb.CoreComponents do
         <tr :for={row <- @rows} id={@row_id && @row_id.(row)}>
           <td
             :for={col <- @col}
-            phx-click={@row_click && @row_click.(row)}
-            class={@row_click && "hover:cursor-pointer"}
+            phx-click={clickable?(col) && @row_click && @row_click.(row)}
+            class={clickable?(col) && @row_click && "hover:cursor-pointer"}
           >
             {render_slot(col, @row_item.(row))}
           </td>
@@ -374,6 +375,9 @@ defmodule FlipperWeb.CoreComponents do
     </table>
     """
   end
+
+  # A column with its own controls sets `clickable={false}`.
+  defp clickable?(col), do: Map.get(col, :clickable, true)
 
   @doc """
   Renders a [Heroicon](https://heroicons.com).
