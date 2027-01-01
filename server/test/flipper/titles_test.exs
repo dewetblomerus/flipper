@@ -42,7 +42,7 @@ defmodule Flipper.TitlesTest do
     claude_answers("Vintage lamp")
 
     assert {:ok, %{title: "Vintage lamp", state: "titled"}} = write(draft)
-    assert_enqueued(worker: Flipper.Workers.ChooseDescription, args: %{draft_id: draft.id})
+    assert_enqueued(worker: Flipper.Workers.DescribeDraft, args: %{draft_id: draft.id})
 
     assert_received {:asked, %{"messages" => [%{"content" => content}], "system" => system}}
     assert system =~ "Trust the note"

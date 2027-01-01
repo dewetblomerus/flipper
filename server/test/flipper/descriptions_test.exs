@@ -7,7 +7,7 @@ defmodule Flipper.DescriptionsTest do
   alias Flipper.Fixtures
   alias Flipper.Photos
   alias Flipper.Photos.Photo
-  alias Flipper.Workers.ChooseDescription
+  alias Flipper.Workers.DescribeDraft
   alias Flipper.Workers.PersonalizeDescription
 
   @goal "# Overall Goal & Directions\nThe personalization prompt."
@@ -51,9 +51,16 @@ defmodule Flipper.DescriptionsTest do
     end)
   end
 
-  defp choose(draft) do
-    claude_answers(%{title: "Vintage towels"})
-    perform_job(ChooseDescription, %{draft_id: draft.id})
+  @answer %{
+    title: "Vintage towels",
+    personalization: "Warm glow.",
+    ebay_category: "Home > Lamps",
+    poshmark_category: "Home > Decor"
+  }
+
+  defp run_describe(draft, answer \\ %{}) do
+    claude_answers(Map.merge(@answer, answer))
+    perform_job(DescribeDraft, %{draft_id: draft.id})
   end
 
   defp personalize(draft, canned, blurb, opts \\ []) do
@@ -62,50 +69,59 @@ defmodule Flipper.DescriptionsTest do
     perform_job(PersonalizeDescription, args, opts)
   end
 
-  test "a full note describes the draft, which stays titled", %{draft: draft, towels: towels} do
+  test "one call chooses, personalizes, and guesses categories", context do
+    %{draft: draft, towels: towels} = context
+    {:ok, _canned} = Descriptions.update_canned(towels, %{personalize_prompt: "Name the colors."})
     note(draft, note_text: "Chip on base", note_condition: "Used", note_sku: "A-1")
 
-    assert :ok = choose(draft)
+    assert :ok = run_describe(draft)
 
-    assert_received {:asked, "jpeg-2",
-                     "Title: Vintage lamp\nThe human listing expert wrote this note: \"Chip on base\"\nCondition: Used"}
-
-    assert :ok = personalize(draft, towels, "Warm glow.")
     assert_received {:asked, "jpeg-2", facts}
 
     assert facts ==
-             "Title: Vintage lamp\nThe human listing expert wrote this note: \"Chip on base\"\nCondition: Used\nCanned description: Soft."
+             "Title: Vintage lamp\nThe human listing expert wrote this note: \"Chip on base\"\nCondition: Used\nCanned descriptions: \n\n## Vintage towels\nSoft.\n\n### Product Category Information, use only what can apply to this specific product\nName the colors."
 
-    assert %Draft{state: "titled", description: "Soft.\n\nWarm glow."} = Repo.reload!(draft)
-  end
-
-  test "the choice and the blurb are told to trust the note", context do
-    %{draft: draft, towels: towels} = context
-    note(draft, note_text: "Category: towels")
-
-    :ok = choose(draft)
     assert_received {:system, system}
+    assert system =~ "# Choosing the Description\nThe classification prompt."
+    assert system =~ @goal
+    assert system =~ "# Categories\n"
     assert system =~ "Trust the note"
 
-    :ok = personalize(draft, towels, "Warm glow.")
-    assert_received {:system, system}
-    assert system =~ "Trust the note"
+    assert %Draft{
+             state: "titled",
+             description: "Soft.\n\nWarm glow.",
+             ebay_category_guess: "Home > Lamps",
+             poshmark_category_guess: "Home > Decor"
+           } = saved = Repo.reload!(draft)
+
+    assert saved.canned_description_id == towels.id
+    refute_enqueued(worker: PersonalizeDescription)
   end
 
   test "a note without a condition sends none", %{draft: draft} do
     note(draft, note_text: "Box 4")
 
-    assert :ok = choose(draft)
+    assert :ok = run_describe(draft)
 
-    assert_received {:asked, _image,
-                     "Title: Vintage lamp\nThe human listing expert wrote this note: \"Box 4\""}
+    assert_received {:asked, _image, facts}
+
+    assert facts =~
+             "Title: Vintage lamp\nThe human listing expert wrote this note: \"Box 4\"\nCanned"
   end
 
-  test "a changed choice clears the description until its blurb", context do
-    %{draft: draft, towels: towels} = context
-    {:ok, lamps} = Descriptions.create_canned(%{title: "Lamps", body: "Lit."})
-    :ok = choose(draft)
+  test "the blurb is told to trust the note", %{draft: draft, towels: towels} do
+    note(draft, note_text: "Category: towels")
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
+
     :ok = personalize(draft, towels, "Warm glow.")
+
+    assert_received {:system, system}
+    assert system =~ "Trust the note"
+  end
+
+  test "a changed choice clears the description until its blurb", %{draft: draft} do
+    {:ok, lamps} = Descriptions.create_canned(%{title: "Lamps", body: "Lit."})
+    :ok = run_describe(draft)
 
     {:ok, changed} = Descriptions.pick(Repo.reload!(draft), lamps.id)
     assert changed.description == nil
@@ -118,15 +134,15 @@ defmodule Flipper.DescriptionsTest do
     Req.Test.stub(Flipper.Ai, &Plug.Conn.send_resp(&1, 500, ""))
 
     assert {:error, reason} =
-             perform_job(ChooseDescription, %{draft_id: draft.id}, attempt: 3)
+             perform_job(DescribeDraft, %{draft_id: draft.id}, attempt: 3)
 
     assert %Draft{description_error: ^reason} = failed = Repo.reload!(draft)
     assert {:ok, %Draft{description_error: nil}} = Descriptions.retry(failed)
-    assert_enqueued(worker: ChooseDescription, args: %{draft_id: draft.id})
+    assert_enqueued(worker: DescribeDraft, args: %{draft_id: draft.id})
   end
 
   test "a description over 1,500 characters is an error", %{draft: draft, towels: towels} do
-    :ok = choose(draft)
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
     # "Soft." and the blank line take 7.
     blurb = String.duplicate("a", 1494)
 
@@ -137,32 +153,34 @@ defmodule Flipper.DescriptionsTest do
   end
 
   test "a canned body over the limit asks Claude nothing", %{draft: draft, towels: towels} do
-    :ok = choose(draft)
-    assert_received {:asked, _image, _facts}
+    {:ok, _draft} = Descriptions.pick(draft, towels.id)
     {:ok, _canned} = Descriptions.update_canned(towels, %{body: String.duplicate("a", 1501)})
 
     assert {:error, _reason} = personalize(draft, towels, "Warm glow.")
     refute_received {:asked, _image, _facts}
   end
 
-  test "the choice job saves Claude's choice, and queues its personalization", context do
+  test "a described description over the limit keeps the choice", context do
     %{draft: draft, towels: towels} = context
-    assert :ok = choose(draft)
 
-    assert Repo.reload!(draft).canned_description_id == towels.id
+    assert :ok = run_describe(draft, %{personalization: String.duplicate("a", 1494)})
 
-    assert_enqueued(
-      worker: PersonalizeDescription,
-      args: %{draft_id: draft.id, canned_description_id: towels.id}
-    )
+    saved = Repo.reload!(draft)
+    assert saved.canned_description_id == towels.id
+    assert saved.personalization_error =~ "over the limit"
+    assert saved.description == nil
   end
 
-  test "a person's pick stays", %{draft: draft} do
+  test "a person's pick stays, and categories are still guessed", %{draft: draft} do
     {:ok, lamps} = Descriptions.create_canned(%{title: "Lamps", body: "Lit."})
     {:ok, _draft} = Descriptions.pick(draft, lamps.id)
 
-    assert :ok = choose(draft)
-    assert Repo.reload!(draft).canned_description_id == lamps.id
+    assert :ok = run_describe(draft)
+
+    saved = Repo.reload!(draft)
+    assert saved.canned_description_id == lamps.id
+    assert saved.personalization == nil
+    assert saved.ebay_category_guess == "Home > Lamps"
   end
 
   test "a personalization for a replaced description is dropped", context do
@@ -219,7 +237,7 @@ defmodule Flipper.DescriptionsTest do
   @tag prompts: false
   test "choosing without the classification prompt fails", %{draft: draft} do
     assert {:error, "the classification prompt is missing"} =
-             perform_job(ChooseDescription, %{draft_id: draft.id})
+             perform_job(DescribeDraft, %{draft_id: draft.id})
   end
 
   test "the description is fixed once the draft is being sent", context do

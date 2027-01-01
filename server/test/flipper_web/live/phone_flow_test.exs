@@ -24,7 +24,7 @@ defmodule FlipperWeb.PhoneFlowTest do
   end
 
   test "a phone draft goes from upload to sent", %{conn: conn} do
-    {:ok, canned} = Descriptions.create_canned(%{title: "Towels", body: "Soft."})
+    {:ok, _canned} = Descriptions.create_canned(%{title: "Towels", body: "Soft."})
     stub_claude()
     stub_nifty()
 
@@ -46,9 +46,7 @@ defmodule FlipperWeb.PhoneFlowTest do
 
     args = %{draft_id: draft.id}
     :ok = perform_job(Workers.WriteTitle, args)
-    :ok = perform_job(Workers.ChooseDescription, args)
-    args = Map.put(args, :canned_description_id, canned.id)
-    :ok = perform_job(Workers.PersonalizeDescription, args)
+    :ok = perform_job(Workers.DescribeDraft, args)
 
     {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
     view |> element("#send-to-nifty") |> render_click()
@@ -71,7 +69,9 @@ defmodule FlipperWeb.PhoneFlowTest do
         price: 5,
         condition: "good",
         title: "Towels",
-        personalization: "Blue."
+        personalization: "Blue.",
+        ebay_category: "Home > Towels",
+        poshmark_category: "Home > Bath"
       }
 
       Req.Test.json(conn, %{

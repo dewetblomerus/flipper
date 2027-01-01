@@ -20,14 +20,38 @@ defmodule Flipper.Ai do
   @image_types ~w(image/jpeg image/png image/gif image/webp)
 
   @doc """
-  Chooses one of `titles`. `facts` is a list of `{label, value}`, sent as one line each.
-  Returns `{:ok, title}` or `{:error, message}`.
+  Chooses one of `titles`, personalizes it, and guesses the item's categories. Returns
+  `{:ok, answer}` with `"title"`, `"personalization"`, `"ebay_category"`, and
+  `"poshmark_category"`, or `{:error, message}`.
   """
-  def choose(prompt, facts, photo, titles) do
-    schema = object(title: %{type: "string", enum: titles})
+  def describe(prompt, facts, photo, titles) do
+    # In this order, so Claude chooses before it writes.
+    schema =
+      ordered_object(
+        title: %{type: "string", enum: titles},
+        personalization: %{type: "string"},
+        ebay_category: %{type: "string"},
+        poshmark_category: %{type: "string"}
+      )
 
-    with {:ok, %{"title" => choice}} <- ask(prompt, facts, photo, schema, "low") do
-      if choice in titles, do: {:ok, choice}, else: {:error, "Claude chose #{inspect(choice)}"}
+    case ask(prompt, facts, photo, schema, "medium") do
+      {:ok,
+       %{
+         "title" => title,
+         "personalization" => text,
+         "ebay_category" => ebay,
+         "poshmark_category" => poshmark
+       } = answer}
+      when is_binary(text) and text != "" and is_binary(ebay) and is_binary(poshmark) ->
+        if title in titles,
+          do: {:ok, %{answer | "personalization" => String.trim(text)}},
+          else: {:error, "Claude chose #{inspect(title)}"}
+
+      {:ok, _answer} ->
+        {:error, "Claude didn't describe the item"}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -99,6 +123,10 @@ defmodule Flipper.Ai do
       required: Enum.map(properties, fn {name, _type} -> to_string(name) end),
       additionalProperties: false
     }
+  end
+
+  defp ordered_object(properties) do
+    %{object(properties) | properties: Jason.OrderedObject.new(properties)}
   end
 
   defp ask(prompt, facts, {path, content_type}, schema, effort, model \\ @model) do

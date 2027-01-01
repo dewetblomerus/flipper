@@ -22,6 +22,8 @@ defmodule Flipper.Drafts.Draft do
     field :description_error, :string
     field :personalization, :string
     field :personalization_error, :string
+    field :ebay_category_guess, :string
+    field :poshmark_category_guess, :string
     belongs_to :canned_description, Flipper.Descriptions.CannedDescription
     has_many :photos, Flipper.Photos.Photo
 
