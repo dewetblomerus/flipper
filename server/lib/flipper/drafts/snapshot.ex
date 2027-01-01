@@ -1,6 +1,6 @@
 defmodule Flipper.Drafts.Snapshot do
   @moduledoc """
-  The eBay draft as read with its photos, before Flipper changes it.
+  The eBay draft as read with its photos.
   """
 
   use Ecto.Schema

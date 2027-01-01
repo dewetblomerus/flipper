@@ -17,8 +17,6 @@ defmodule Flipper.Photos.Photo do
     field :brightness_percent, :integer, default: 110
     field :rotation, :integer, default: 0
     field :use_edited, :boolean
-    field :edited_ebay_url, :string
-    field :replaced_on_ebay_at, :utc_datetime_usec
     field :has_note, :boolean
     field :note_text, :string
     field :note_sku, :string

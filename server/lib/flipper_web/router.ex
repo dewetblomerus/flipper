@@ -18,10 +18,6 @@ defmodule FlipperWeb.Router do
     plug :accepts, ["html"]
   end
 
-  pipeline :api do
-    plug :accepts, ["json"]
-  end
-
   scope "/", FlipperWeb do
     pipe_through :share
 
@@ -32,6 +28,8 @@ defmodule FlipperWeb.Router do
     pipe_through :browser
 
     get "/share", ShareController, :show
+    post "/nifty/connect", NiftyController, :connect
+    get "/nifty/callback", NiftyController, :callback
     get "/photos/:id/edited", PhotoController, :edited
     get "/photos/:id", PhotoController, :show
 
@@ -42,7 +40,6 @@ defmodule FlipperWeb.Router do
 
     live_session :default, on_mount: FlipperWeb.RequirePrompts do
       live "/drafts", DraftLive.Index, :index
-      live "/drafts/new", DraftLive.Form, :new
       live "/drafts/:id", DraftLive.Show, :show
 
       live "/photos", PhotoLive.Index, :index
@@ -51,6 +48,8 @@ defmodule FlipperWeb.Router do
       live "/descriptions/new", DescriptionLive.Form, :new
       live "/descriptions/:id/edit", DescriptionLive.Form, :edit
     end
+
+    live "/nifty", NiftyLive
 
     live "/prompts", PromptLive.Index, :index
     live "/prompts/new", PromptLive.Form, :new
@@ -62,13 +61,5 @@ defmodule FlipperWeb.Router do
 
     oban_dashboard("/oban", logo_path: "/")
     live_dashboard "/dashboard", metrics: FlipperWeb.Telemetry
-  end
-
-  scope "/api", FlipperWeb do
-    pipe_through :api
-
-    post "/ebay_cookie", EbayCookieController, :create
-    # The extension asks every second, so it stays out of the log.
-    post "/ebay_cookie/reload", EbayCookieController, :reload, log: false
   end
 end

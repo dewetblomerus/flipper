@@ -62,10 +62,7 @@ RUN chown nobody /app
 RUN mkdir /data && chown nobody /data
 ENV PHOTO_DIR=/data/photos
 ENV SEEDS_DIR=/data/seeds
-ENV EBAY_COOKIE_PATH=/data/ebay_cookie
-
-# The image has no Python, which editing an imported draft's photo needs.
-ENV IMPORT_DRAFTS=false
+ENV NIFTY_DIR=/data/nifty
 
 ENV MIX_ENV="prod"
 

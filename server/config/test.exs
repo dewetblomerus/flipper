@@ -32,22 +32,18 @@ config :flipper, Oban, testing: :manual, queues: false, plugins: false
 
 config :flipper,
   photo_dir: Path.expand("../tmp/test_uploads", __DIR__),
-  ebay_cookie_path: Path.expand("../tmp/ebay_cookie", __DIR__),
-  photo_editor: Flipper.Photos.FakeEditor,
-  seller_hub: Flipper.Ebay.FakeSellerHub,
-  # A job inserted at boot would outlive the sandbox.
-  import_drafts: false,
-  extension_token: "test-extension-token"
+  nifty_dir: Path.expand("../tmp/test_nifty", __DIR__),
+  nifty_req_options: [plug: {Req.Test, Flipper.Nifty}],
+  photo_editor: Flipper.Photos.FakeEditor
 
 config :flipper, :anthropic,
   api_key: "test-key",
   req_options: [plug: {Req.Test, Flipper.Ai}, retry: false]
 
-# The app's own cookie alert sends to a fake Pushover.
 config :flipper, :pushover,
   token: "test-token",
   user: "test-user",
-  req_options: [plug: Flipper.FakePushover, retry: false]
+  req_options: [plug: {Req.Test, Flipper.Pushover}, retry: false]
 
 # Print only warnings and errors during test
 config :logger, level: :warning

@@ -1,12 +1,12 @@
 # Agents
 
-## eBay
+## Nifty
 
-- Human approval steps keep us within eBay's terms of service.
-- Fast API requests can make it appear otherwise.
+- Human approval steps keep listings in a person's hands.
 - Keep traffic minimal, serial, and paced.
-- A refused cookie sends nothing until one is saved.
+- A refused sign-in sends nothing until a person reconnects.
 - Ask before sending a live request by hand.
+- Tests stub every request. Restore application env rather than deleting it.
 
 ## Dependencies
 
