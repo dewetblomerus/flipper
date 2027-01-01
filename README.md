@@ -28,3 +28,4 @@ The current state is a name. A transition adds a state name or returns to an ear
 - [Drafts](docs/drafts.md)
 - [eBay draft API](docs/ebay/README.md)
 - [Entity relationship diagram](docs/erd.md)
+- [Nifty test](docs/nifty.md)
