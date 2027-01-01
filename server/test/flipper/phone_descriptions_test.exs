@@ -51,7 +51,8 @@ defmodule Flipper.PhoneDescriptionsTest do
 
     Req.Test.stub(Flipper.Ai, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
-      [%{"content" => [image, text]}] = Jason.decode!(body)["messages"]
+      %{"messages" => [%{"content" => [image, text]}], "system" => system} = Jason.decode!(body)
+      send(test, {:system, system})
       send(test, {:asked, Base.decode64!(image["source"]["data"]), text["text"]})
 
       Req.Test.json(conn, %{
@@ -76,22 +77,39 @@ defmodule Flipper.PhoneDescriptionsTest do
     note(draft, note_text: "Chip on base", note_condition: "Used", note_sku: "A-1")
 
     assert :ok = choose(draft)
-    assert_received {:asked, "jpeg-2", "Title: Vintage lamp\nNote: Chip on base\nCondition: Used"}
+
+    assert_received {:asked, "jpeg-2",
+                     "Title: Vintage lamp\nThe human listing expert wrote this note: \"Chip on base\"\nCondition: Used"}
 
     assert :ok = personalize(draft, towels, "Warm glow.")
     assert_received {:asked, "jpeg-2", facts}
 
     assert facts ==
-             "Title: Vintage lamp\nNote: Chip on base\nCondition: Used\nCanned description: Soft."
+             "Title: Vintage lamp\nThe human listing expert wrote this note: \"Chip on base\"\nCondition: Used\nCanned description: Soft."
 
     assert %Draft{state: "titled", description: "Soft.\n\nWarm glow."} = Repo.reload!(draft)
+  end
+
+  test "the choice and the blurb are told to trust the note", context do
+    %{draft: draft, towels: towels} = context
+    note(draft, note_text: "Category: towels")
+
+    :ok = choose(draft)
+    assert_received {:system, system}
+    assert system =~ "Trust the note"
+
+    :ok = personalize(draft, towels, "Warm glow.")
+    assert_received {:system, system}
+    assert system =~ "Trust the note"
   end
 
   test "a note without a condition sends none", %{draft: draft} do
     note(draft, note_text: "Box 4")
 
     assert :ok = choose(draft)
-    assert_received {:asked, _image, "Title: Vintage lamp\nNote: Box 4"}
+
+    assert_received {:asked, _image,
+                     "Title: Vintage lamp\nThe human listing expert wrote this note: \"Box 4\""}
   end
 
   test "a changed choice clears the description until its blurb", context do

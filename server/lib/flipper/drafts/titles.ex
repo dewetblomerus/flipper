@@ -87,7 +87,9 @@ defmodule Flipper.Drafts.Titles do
   defp ask(draft_id) do
     with {:ok, prompt} <- Prompts.body("title"),
          {:ok, files} <- files(draft_id),
-         {:ok, title} <- Ai.write_title(prompt <> "\n\n" <> @rules, Facts.note(draft_id), files) do
+         facts = Facts.note(draft_id),
+         system = Enum.join([prompt, @rules, Facts.note_rule(facts)], "\n\n"),
+         {:ok, title} <- Ai.write_title(system, facts, files) do
       save(draft_id, shorten(title))
     end
   end
