@@ -43,6 +43,16 @@ defmodule Flipper.SeedsTest do
            ]
   end
 
+  test "fills only empty tables, from saved files before shipped ones", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "canned_descriptions.json"), ~s([{"title": "Saved", "body": "B"}]))
+    prompts = Prompts.list()
+
+    assert :ok = Seeds.fill()
+
+    assert [%{title: "Saved"}] = Descriptions.list_canned()
+    assert Prompts.list() == prompts
+  end
+
   test "a table without a file reads as empty", %{tmp_dir: dir} do
     assert Seeds.read(:prompts, dir) == []
   end

@@ -7,6 +7,7 @@ defmodule Flipper.MixProject do
       version: "0.1.0",
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
@@ -95,6 +96,11 @@ defmodule Flipper.MixProject do
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind flipper", "esbuild flipper"],
+      "assets.deploy": [
+        "tailwind flipper --minify",
+        "esbuild flipper --minify",
+        "phx.digest"
+      ],
       precommit: [
         "hex.audit",
         "compile --warnings-as-errors",

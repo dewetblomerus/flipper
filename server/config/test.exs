@@ -36,7 +36,7 @@ config :flipper,
   photo_editor: Flipper.Photos.FakeEditor,
   seller_hub: Flipper.Ebay.FakeSellerHub,
   # A job inserted at boot would outlive the sandbox.
-  import_at_boot: false,
+  import_drafts: false,
   extension_token: "test-extension-token"
 
 config :flipper, :anthropic,

@@ -14,7 +14,7 @@
 - The photo pick also approves the chosen description and every drafted field removal.
 - One job saves the photo, the description, and the field removals to eBay in one request.
 - Canned descriptions and the classification and personalization prompts live in the database so a person can edit them.
-- Every save in the web UI rewrites that table's JSON file in `server/priv/repo/seeds/`, for git. Seeds fill each empty table from its file, so `mix ecto.reset` restores them.
+- Every save in the web UI rewrites that table's JSON file in `server/priv/repo/seeds/`, for git. Seeds fill each empty table from its file, so `mix ecto.reset` restores them. A release uses `SEEDS_DIR` and `/app/bin/seed`.
 - Every page but `/prompts` sends the person to create the first missing prompt, at `/prompts/new?slug=…`.
 - Claude answers in a JSON schema, so a choice is always an existing canned title.
 - `Descriptions.compose/1` alone builds `drafts.description`: the canned body, then Claude's personalization.

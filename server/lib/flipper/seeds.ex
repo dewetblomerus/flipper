@@ -2,7 +2,7 @@ defmodule Flipper.Seeds do
   @moduledoc """
   Backs up what people edit in the web UI as seed files, one JSON file per table in
   `:seeds_dir`. Text is stored as an array of lines, so diffs show changed lines.
-  `priv/repo/seeds.exs` reads them back.
+  `fill/0` reads them back.
   """
 
   import Ecto.Query
@@ -18,9 +18,23 @@ defmodule Flipper.Seeds do
       {CannedDescription, [:title, :body, :personalize_prompt], [:body, :personalize_prompt]}
   }
 
-  def tables, do: Map.keys(@tables)
+  @doc """
+  Fills each empty table from its file in `:seeds_dir`, or else from the one shipped in
+  `priv/repo/seeds`. Tables with rows are left alone.
+  """
+  def fill do
+    now = DateTime.utc_now()
 
-  def schema(table), do: elem(@tables[table], 0)
+    for {table, {schema, _fields, _lines}} <- @tables, not Repo.exists?(schema) do
+      rows =
+        for attrs <- read(table, source(table)),
+            do: Map.merge(attrs, %{inserted_at: now, updated_at: now})
+
+      Repo.insert_all(schema, rows)
+    end
+
+    :ok
+  end
 
   @doc """
   Rewrites the table's file after a successful save. Returns the result unchanged.
@@ -73,6 +87,14 @@ defmodule Flipper.Seeds do
 
   def unix_newlines(text) when is_binary(text), do: String.replace(text, "\r\n", "\n")
   def unix_newlines(nil), do: nil
+
+  defp source(table) do
+    saved = Application.get_env(:flipper, :seeds_dir)
+
+    if saved && File.exists?(path(saved, table)),
+      do: saved,
+      else: Application.app_dir(:flipper, "priv/repo/seeds")
+  end
 
   defp attrs(record, fields) do
     Map.new(fields, fn field -> {field, decode(record[to_string(field)])} end)
