@@ -1,6 +1,8 @@
 # Nifty
 
-Flipper reaches marketplaces through [Nifty's MCP server](https://docs.nifty.ai/mcp-server/mcp-server).
+Flipper sends drafts through [Nifty's MCP server](https://docs.nifty.ai/mcp-server/mcp-server). `mix nifty` tests that server ([findings](https://github.com/dewetblomerus/flipper/issues/22)).
+
+Flipper's unattended traffic is lighter than the agent use the server is built for.
 
 ## Sign-in
 
@@ -32,8 +34,3 @@ mix nifty call search_categories args.json
 - `photos` in `edit_item` is the whole list, in display order.
 - Category and policies are set on each marketplace listing. Poshmark also needs an original price.
 - `set_ready_to_list_action` succeeds only when every draft could publish. It publishes nothing.
-
-# To-do
-
-- Ask `hello@nifty.ai` whether a personal server may call the MCP server unattended, and the rate limits.
-- Record the findings and the Nifty or eBay decision on the issue.
