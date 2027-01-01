@@ -9,7 +9,7 @@
   ],
   "host_permissions": [
     "https://www.ebay.com/*",
-    "http://localhost/*"
+    "http://*/*"
   ],
   "background": {
     "service_worker": "background.js",

@@ -14,19 +14,38 @@
 
 ## Production
 
-`docker build -t flipper .` builds a release. Run it with `-v flipper-data:/data` and an env file, behind a TLS proxy that sets `X-Forwarded-Proto`.
-
-Required:
-
-- `DATABASE_URL`: `ecto://USER:PASS@HOST/DATABASE`
-- `SECRET_KEY_BASE`: a new one from `mix phx.gen.secret`
-- `PHX_HOST`
-- `PUSHOVER_TOKEN`, `PUSHOVER_USER`, `ANTHROPIC_API_KEY`
+The image builds a release. `.env.example` lists the required variables.
 
 Optional:
 
-- `EXTENSION_TOKEN`, `PORT` (4000), `POOL_SIZE` (10)
+- `PORT` (4000), `POOL_SIZE` (10)
 - `PHOTO_DIR`, `SEEDS_DIR`, `EBAY_COOKIE_PATH`: under `/data` in the image
 - `IMPORT_DRAFTS`: `false` in the image, which has no Python for photo edits
 
-Before the first start, run `/app/bin/migrate` and `/app/bin/seed` in the container.
+## Raspberry Pi
+
+`compose.yaml` runs the release and PostgreSQL. It needs a 64-bit OS (`uname -m` prints `aarch64`), Git, and Docker with Compose.
+
+### Set up
+
+1. Let your user run Docker: `sudo usermod -aG docker $USER`, then log in again.
+2. Start Docker at boot: `sudo systemctl enable docker`.
+3. Add a deploy key with write access to the GitHub repo, then clone over SSH.
+4. `cp .env.example .env`, `chmod 600 .env`, and fill it in.
+5. Run `./deploy.sh`.
+
+Open `http://<PHX_HOST>:4000`. Live pages work only at that host.
+
+### Update
+
+`./deploy.sh` pulls, builds, migrates, and restarts. It stops while the seed files have uncommitted changes.
+
+### Prompts and descriptions
+
+Saves rewrite `server/priv/repo/seeds/`. Commit and push from the Pi, and pull on the laptop often. Edit them on the Pi: seed files fill empty tables only.
+
+### Data
+
+- Photos: `~/flipper-data/photos`
+- eBay cookie: `~/flipper-data/ebay`
+- Database: the `flipper_postgres` volume
