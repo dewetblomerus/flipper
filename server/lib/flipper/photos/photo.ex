@@ -5,6 +5,7 @@ defmodule Flipper.Photos.Photo do
   schema "photos" do
     belongs_to :draft, Flipper.Drafts.Draft
     field :position, :integer
+    field :captured_at, :utc_datetime_usec
     field :original_path, :string
     field :original_content_type, :string
     field :edited_path, :string
@@ -27,6 +28,16 @@ defmodule Flipper.Photos.Photo do
     |> cast(attrs, [:draft_id, :position, :original_path, :original_content_type])
     |> validate_required([:draft_id, :position, :original_path, :original_content_type])
     |> unique_constraint([:draft_id, :position])
+  end
+
+  @doc """
+  A photo in the uploads inbox, which has no draft.
+  """
+  def upload_changeset(photo, attrs) do
+    photo
+    |> cast(attrs, [:original_path, :original_content_type, :captured_at])
+    |> validate_required([:original_path, :original_content_type])
+    |> check_constraint(:position, name: :photos_draft_position)
   end
 
   def edit_changeset(photo, attrs) do

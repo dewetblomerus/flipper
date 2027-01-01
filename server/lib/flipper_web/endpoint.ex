@@ -33,15 +33,29 @@ defmodule FlipperWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: {__MODULE__, :log_level, []}
 
-  plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
-    pass: ["*/*"],
-    json_decoder: Phoenix.json_library()
+  plug :parse_body
 
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
   plug FlipperWeb.Router
+
+  @parsers Plug.Parsers.init(
+             parsers: [:urlencoded, :multipart, :json],
+             pass: ["*/*"],
+             json_decoder: Phoenix.json_library()
+           )
+
+  # A share is a batch of full-size photos, far over the default 8 MB.
+  @share_parsers Plug.Parsers.init(
+                   parsers: [{:multipart, length: 1_000_000, file_length: 500_000_000}],
+                   pass: ["*/*"]
+                 )
+
+  defp parse_body(%{path_info: ["share"]} = conn, _opts),
+    do: Plug.Parsers.call(conn, @share_parsers)
+
+  defp parse_body(conn, _opts), do: Plug.Parsers.call(conn, @parsers)
 
   @doc false
   # The extension asks every second whether to reload eBay.

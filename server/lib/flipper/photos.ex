@@ -1,6 +1,7 @@
 defmodule Flipper.Photos do
   @moduledoc """
-  Edits a draft's first photo, and records the person's pick of the edit or the original.
+  Keeps uploaded photos in the inbox, edits a draft's first photo, and records the person's
+  pick of the edit or the original.
   """
 
   import Ecto.Query
@@ -8,12 +9,22 @@ defmodule Flipper.Photos do
   alias Flipper.Descriptions
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Photos.Exif
   alias Flipper.Photos.Photo
   alias Flipper.Repo
   alias Flipper.Workers.EditPhoto
 
   @brightness_range 50..200
   @brightness_step 10
+
+  # The types a browser can be served. SVG can carry scripts, so it is not one.
+  @upload_extensions %{
+    "image/jpeg" => ".jpg",
+    "image/png" => ".png",
+    "image/webp" => ".webp",
+    "image/heic" => ".heic",
+    "image/heif" => ".heif"
+  }
 
   def get_photo!(id), do: Repo.get!(Photo, id)
 
@@ -23,6 +34,33 @@ defmodule Flipper.Photos do
 
   def has_photos?(%Draft{id: id}) do
     Repo.exists?(from p in Photo, where: p.draft_id == ^id)
+  end
+
+  @doc """
+  The image types the inbox accepts.
+  """
+  def upload_types, do: @upload_extensions |> Map.keys() |> Enum.sort()
+
+  @doc """
+  Saves each accepted upload's original to the inbox, and returns the saved photos.
+  """
+  def save_uploads(uploads) do
+    # Photos without a capture time keep their file name order.
+    uploads
+    |> Enum.filter(&is_map_key(@upload_extensions, &1.content_type))
+    |> Enum.sort_by(& &1.filename)
+    |> Enum.map(&save_upload/1)
+  end
+
+  @doc """
+  The photos without a draft, in capture order. Photos without a capture time come last.
+  """
+  def inbox do
+    Repo.all(
+      from p in Photo,
+        where: is_nil(p.draft_id),
+        order_by: [asc_nulls_last: p.captured_at, asc: p.id]
+    )
   end
 
   def photo_file(%Photo{} = photo), do: photo_file(photo, :original)
@@ -124,6 +162,21 @@ defmodule Flipper.Photos do
     photo
     |> Ecto.Changeset.change(changes)
     |> Repo.update()
+  end
+
+  defp save_upload(%{path: upload, content_type: type}) do
+    dir = Path.join(photo_dir(), "inbox")
+    File.mkdir_p!(dir)
+    path = Path.join(dir, Ecto.UUID.generate() <> @upload_extensions[type])
+    File.cp!(upload, path)
+
+    %Photo{}
+    |> Photo.upload_changeset(%{
+      original_path: path,
+      original_content_type: type,
+      captured_at: Exif.captured_at(path)
+    })
+    |> Repo.insert!()
   end
 
   defp clear_and_enqueue(%Draft{id: id}) do
