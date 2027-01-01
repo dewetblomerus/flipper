@@ -10,8 +10,6 @@ services:
     env_file: .env
     environment:
       EBAY_COOKIE_PATH: /data/ebay/ebay_cookie
-    ports:
-      - "4000:4000"
     volumes:
       - ${HOME}/flipper-data/photos:/data/photos
       - ${HOME}/flipper-data/ebay:/data/ebay
@@ -19,6 +17,20 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # HTTPS for PHX_HOST, and the only way in.
+  caddy:
+    build: ./caddy
+    restart: unless-stopped
+    environment:
+      PHX_HOST: ${PHX_HOST:?set it in .env}
+      CF_API_TOKEN: ${CF_API_TOKEN:?set it in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # The certificate. Let's Encrypt limits how often one is issued.
+      - caddy:/data
 
   postgres:
     image: postgres:16
@@ -35,4 +47,5 @@ services:
       retries: 12
 
 volumes:
+  caddy:
   postgres:

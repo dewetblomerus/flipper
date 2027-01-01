@@ -24,17 +24,32 @@ Optional:
 
 ## Raspberry Pi
 
-`compose.yaml` runs the release and PostgreSQL. It needs a 64-bit OS (`uname -m` prints `aarch64`), Git, and Docker with Compose.
+`compose.yaml` runs the release, PostgreSQL, and Caddy for HTTPS. It needs a 64-bit OS (`uname -m` prints `aarch64`), Git, and Docker with Compose.
 
 ### Set up
 
 1. Let your user run Docker: `sudo usermod -aG docker $USER`, then log in again.
 2. Start Docker at boot: `sudo systemctl enable docker`.
 3. Add a deploy key with write access to the GitHub repo, then clone over SSH.
-4. `cp .env.example .env`, `chmod 600 .env`, and fill it in.
-5. Run `./deploy.sh`.
+4. Set up [HTTPS](#https).
+5. `cp .env.example .env`, `chmod 600 .env`, and fill it in.
+6. Run `./deploy.sh`.
 
-Open `http://<PHX_HOST>:4000`. Live pages work only at that host.
+Open `https://<PHX_HOST>`. Live pages work only at that host.
+
+### HTTPS
+
+Flipper answers only inside the house, with a Let's Encrypt certificate. It needs a domain with DNS on Cloudflare; below, `flipper.example.com`.
+
+1. Give the Pi a fixed IP on the router.
+2. Add a DNS-only (unproxied) `A` record for `flipper.example.com` pointing at that IP.
+3. Check that ports 80 and 443 are free: `sudo ss -ltnp | grep -E ':(80|443) '` prints nothing.
+4. Create a Cloudflare API token limited to that domain, with Zone Read and DNS Edit. It can edit every record, so keep it only in the Pi's `.env`.
+5. In `.env`, set `PHX_HOST=flipper.example.com` and `CF_API_TOKEN`.
+
+Add no port forward on the router. `docker compose logs -f caddy` shows the certificate being obtained; Caddy renews it.
+
+If `dig +short flipper.example.com` prints nothing but adding `@1.1.1.1` works, the router drops answers with local IPs. Allow the domain there, or add the record as local DNS.
 
 ### Update
 
