@@ -3,12 +3,15 @@ defmodule Flipper.Drafts.Draft do
   import Ecto.Changeset
 
   # Every state, the least far along first.
-  @states ~w(started awaiting_sku photos_taken photo_edits_drafted photo_edits_approved
-             field_removals_drafted field_removals_approved finished)
+  @states ~w(started awaiting_sku grouped titled photos_taken photo_edits_drafted
+             photo_edits_approved field_removals_drafted field_removals_approved finished)
 
   schema "drafts" do
     field :ebay_draft_id, :string
     field :title, :string
+    field :title_error, :string
+    # Names the photo folder of a draft made from phone photos. A UUIDv7, so it dates itself.
+    field :folder, :string
     field :sku, :string
     field :state, :string
     field :fetch_error, :string

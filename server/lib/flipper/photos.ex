@@ -16,6 +16,7 @@ defmodule Flipper.Photos do
   alias Flipper.Repo
   alias Flipper.Workers.ClassifyPhoto
   alias Flipper.Workers.EditPhoto
+  alias Flipper.Workers.GroupPhotos
 
   @topic "photos"
 
@@ -33,9 +34,15 @@ defmodule Flipper.Photos do
 
   def get_photo!(id), do: Repo.get!(Photo, id)
 
+  # A sticky note is not one of its draft's item photos.
   def first_photo(draft_id) do
-    Repo.one(from p in Photo, where: p.draft_id == ^draft_id, order_by: p.position, limit: 1)
+    draft_id |> item_query() |> limit(1) |> Repo.one()
   end
+
+  @doc """
+  A draft's photos of its item, in order.
+  """
+  def item_photos(draft_id), do: draft_id |> item_query() |> Repo.all()
 
   def has_photos?(%Draft{id: id}) do
     Repo.exists?(from p in Photo, where: p.draft_id == ^id)
@@ -52,11 +59,14 @@ defmodule Flipper.Photos do
   """
   def save_uploads(uploads) do
     # Photos without a capture time keep their file name order.
-    photos =
+    changesets =
       uploads
       |> Enum.filter(&is_map_key(@upload_extensions, &1.content_type))
       |> Enum.sort_by(& &1.filename)
-      |> Enum.map(&save_upload/1)
+      |> Enum.map(&store_upload/1)
+
+    # Saved together, so grouping never sees part of an upload.
+    {:ok, photos} = Repo.transaction(fn -> Enum.map(changesets, &insert_upload/1) end)
 
     broadcast_changed()
     photos
@@ -142,6 +152,24 @@ defmodule Flipper.Photos do
     )
   end
 
+  @doc """
+  Every uploaded photo: the inbox, then each phone draft's, newest draft first.
+  """
+  def uploads do
+    Repo.all(
+      from p in Photo,
+        left_join: d in assoc(p, :draft),
+        where: is_nil(p.draft_id) or not is_nil(d.folder),
+        order_by: [
+          desc_nulls_first: p.draft_id,
+          asc: p.position,
+          asc_nulls_last: p.captured_at,
+          asc: p.id
+        ],
+        preload: [draft: d]
+    )
+  end
+
   def photo_file(%Photo{} = photo), do: photo_file(photo, :original)
 
   def photo_file(%Photo{} = photo, :original) do
@@ -155,8 +183,8 @@ defmodule Flipper.Photos do
   @doc """
   The directory holding a draft's photo files.
   """
-  def draft_dir(%Draft{id: id}) do
-    Path.join([photo_dir(), "drafts", to_string(id)])
+  def draft_dir(%Draft{id: id, folder: folder}) do
+    Path.join([photo_dir(), "drafts", folder || to_string(id)])
   end
 
   @doc """
@@ -243,26 +271,28 @@ defmodule Flipper.Photos do
     |> Repo.update()
   end
 
-  defp save_upload(%{path: upload, content_type: type}) do
+  defp item_query(draft_id) do
+    from p in Photo,
+      where: p.draft_id == ^draft_id and (is_nil(p.has_note) or not p.has_note),
+      order_by: p.position
+  end
+
+  defp store_upload(%{path: upload, content_type: type}) do
     dir = Path.join(photo_dir(), "inbox")
     File.mkdir_p!(dir)
     path = Path.join(dir, Ecto.UUID.generate() <> @upload_extensions[type])
     File.cp!(upload, path)
 
-    changeset =
-      Photo.upload_changeset(%Photo{}, %{
-        original_path: path,
-        original_content_type: type,
-        captured_at: Exif.captured_at(path)
-      })
+    Photo.upload_changeset(%Photo{}, %{
+      original_path: path,
+      original_content_type: type,
+      captured_at: Exif.captured_at(path)
+    })
+  end
 
-    {:ok, photo} =
-      Repo.transaction(fn ->
-        photo = Repo.insert!(changeset)
-        Oban.insert!(ClassifyPhoto.new(%{photo_id: photo.id}))
-        photo
-      end)
-
+  defp insert_upload(changeset) do
+    photo = Repo.insert!(changeset)
+    Oban.insert!(ClassifyPhoto.new(%{photo_id: photo.id}))
     photo
   end
 
@@ -270,9 +300,18 @@ defmodule Flipper.Photos do
     with {:ok, prompt} <- Prompts.body("sticky_note"),
          {:ok, path, type} <- original_file(photo),
          {:ok, answer} <- Ai.read_note(prompt, {path, type}),
-         {:ok, _photo} <- update_photo(photo, note_changes(answer)) do
+         {:ok, _photo} <- save_note(photo, note_changes(answer)) do
       broadcast_changed()
     end
+  end
+
+  # Each answer can close a group.
+  defp save_note(photo, changes) do
+    Repo.transaction(fn ->
+      {:ok, photo} = update_photo(photo, changes)
+      Oban.insert!(GroupPhotos.new(%{}))
+      photo
+    end)
   end
 
   defp original_file(photo) do
@@ -304,7 +343,8 @@ defmodule Flipper.Photos do
   defp price(number) when is_float(number), do: Decimal.from_float(number)
   defp price(nil), do: nil
 
-  defp broadcast_changed do
+  @doc false
+  def broadcast_changed do
     Phoenix.PubSub.broadcast(Flipper.PubSub, @topic, :photos_changed)
   end
 
