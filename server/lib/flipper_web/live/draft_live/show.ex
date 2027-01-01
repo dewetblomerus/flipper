@@ -70,6 +70,14 @@ defmodule FlipperWeb.DraftLive.Show do
           <.button :if={editable?(@draft)} id="redo-edits" phx-click="redo_edits">
             Redo edit
           </.button>
+          <.button
+            :if={Drafts.deletable?(@draft)}
+            id="delete-draft"
+            phx-click="delete"
+            data-confirm="Delete this draft and its photos?"
+          >
+            Delete
+          </.button>
           <.button navigate={~p"/drafts"}>
             <.icon name="hero-arrow-left" />
           </.button>
@@ -222,6 +230,13 @@ defmodule FlipperWeb.DraftLive.Show do
     end
   end
 
+  def handle_event("delete", _params, socket) do
+    case Drafts.delete_drafts([socket.assigns.draft.id]) do
+      1 -> {:noreply, leave(socket, "Draft deleted.")}
+      0 -> {:noreply, put_flash(socket, :error, "This draft can't be deleted right now.")}
+    end
+  end
+
   @impl true
   def handle_event("retry_title", _params, socket) do
     case Titles.retry(socket.assigns.draft.id) do
@@ -335,5 +350,16 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   @impl true
-  def handle_info({:draft_changed, _id}, socket), do: {:noreply, reload(socket)}
+  def handle_info({:draft_changed, id}, socket) do
+    case Drafts.get_draft(id) do
+      nil -> {:noreply, leave(socket, "Draft deleted.")}
+      draft -> {:noreply, assign_draft(socket, draft)}
+    end
+  end
+
+  # On `/`, AutoLive replaces this page with the next decision.
+  defp leave(%{parent_pid: nil} = socket, message),
+    do: socket |> put_flash(:info, message) |> push_navigate(to: ~p"/drafts")
+
+  defp leave(socket, _message), do: socket
 end

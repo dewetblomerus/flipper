@@ -14,13 +14,15 @@ The person picks one side of the first photo. That pick is `photos.use_edited`, 
 
 `/` shows one pending decision at a time as that draft's page: phone drafts to send, then photo picks, oldest draft first in each. A phone draft is offered once its description is written, or has failed. A draft in `photo_edits_drafted` has a photo pick pending. The page keeps a decision while its draft stays in that state, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
+A draft can be deleted from its page, or several at once by selecting them on `/drafts`. Both ask for confirmation, then remove the draft, its photos and their files for good, and cancel its jobs. Nothing is sent to Nifty, and an item already there stays. A draft in `sending` cannot be deleted.
+
 ## Shared photos
 
 Chrome on Android installs Flipper from `manifest.webmanifest`, which puts Flipper in the share menu. Sharing photos posts them to `POST /share`, up to 500 MB at once. The originals are saved to the uploads inbox, `uploads/inbox/`, as photos without a draft, and `/share` says how many were saved. JPEG, PNG, WebP, and HEIC are accepted. The post carries no CSRF token, so a post from another website is refused. Installing and sharing need HTTPS.
 
 Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox. Its Show photos in drafts switch, off by default and kept in the URL as `?drafted=true`, adds the photos of phone drafts after the inbox, each with a link to its draft. The page shows each photo as Reading, Item, Note with those details, or the error with Retry. Each minute, an unread photo with no job left to run it gets an error, so Retry shows. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
 
-Each inbox photo can be deleted: one from its page, `/photos/:id`, or several by selecting them on `/photos`. Both ask for confirmation, then remove the photo and its file for good. A draft's photos cannot be deleted.
+Each inbox photo can be deleted: one from its page, `/photos/:id`, or several by selecting them on `/photos`. Both ask for confirmation, then remove the photo and its file for good. A draft's photos are deleted only with their draft.
 
 ## Phone drafts
 
