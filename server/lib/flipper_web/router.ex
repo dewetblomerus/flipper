@@ -31,7 +31,7 @@ defmodule FlipperWeb.Router do
     post "/nifty/connect", NiftyController, :connect
     get "/nifty/callback", NiftyController, :callback
     get "/photos/:id/edited", PhotoController, :edited
-    get "/photos/:id", PhotoController, :show
+    get "/photos/:id/original", PhotoController, :original
 
     # Its own session, so moving to or from `/` reloads the root layout.
     live_session :auto, on_mount: FlipperWeb.RequirePrompts do
@@ -43,6 +43,7 @@ defmodule FlipperWeb.Router do
       live "/drafts/:id", DraftLive.Show, :show
 
       live "/photos", PhotoLive.Index, :index
+      live "/photos/:id", PhotoLive.Show, :show
 
       live "/descriptions", DescriptionLive.Index, :index
       live "/descriptions/new", DescriptionLive.Form, :new

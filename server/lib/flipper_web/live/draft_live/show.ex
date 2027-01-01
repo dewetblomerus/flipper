@@ -89,7 +89,7 @@ defmodule FlipperWeb.DraftLive.Show do
             ]}
           >
             <img
-              src={~p"/photos/#{photo}"}
+              src={~p"/photos/#{photo}/original"}
               alt={"Original #{photo.position}"}
               class="aspect-square w-full rounded-lg bg-base-200 object-contain"
             />
@@ -118,7 +118,7 @@ defmodule FlipperWeb.DraftLive.Show do
         <% else %>
           <div id={"photo-#{photo.id}-original"}>
             <img
-              src={~p"/photos/#{photo}"}
+              src={~p"/photos/#{photo}/original"}
               alt={"Original #{photo.position}"}
               class="aspect-square w-full rounded-lg bg-base-200 object-contain"
             />

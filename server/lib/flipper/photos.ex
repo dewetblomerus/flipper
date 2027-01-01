@@ -1,6 +1,6 @@
 defmodule Flipper.Photos do
   @moduledoc """
-  Keeps uploaded photos in the inbox, reads their sticky notes, edits a draft's first
+  Keeps uploaded photos in the inbox, deletes them on request, reads their sticky notes, edits a draft's first
   photo, and records the person's pick of the edit or the original.
   """
 
@@ -33,6 +33,21 @@ defmodule Flipper.Photos do
   }
 
   def get_photo!(id), do: Repo.get!(Photo, id)
+
+  def get_photo(id), do: Repo.get(Photo, id)
+
+  @doc """
+  Deletes the inbox photos among `ids`, with their files, and returns how many. A draft's
+  photos stay.
+  """
+  def delete_inbox_photos(ids) do
+    query = from p in Photo, where: p.id in ^ids and is_nil(p.draft_id), select: p.original_path
+
+    {count, paths} = Repo.delete_all(query)
+    Enum.each(paths, &File.rm/1)
+    if count > 0, do: broadcast_changed()
+    count
+  end
 
   # A sticky note is not one of its draft's item photos.
   def first_photo(draft_id) do
@@ -74,13 +89,13 @@ defmodule Flipper.Photos do
   def subscribe, do: Phoenix.PubSub.subscribe(Flipper.PubSub, @topic)
 
   @doc """
-  Asks Claude whether the photo is a sticky note, and saves the answer. A classified photo
-  stays as it is.
+  Asks Claude whether the photo is a sticky note, and saves the answer. A classified or
+  deleted photo is left alone.
   """
   def classify(photo_id) do
-    case Repo.get!(Photo, photo_id) do
+    case Repo.get(Photo, photo_id) do
       %Photo{has_note: nil} = photo -> read_note(photo)
-      %Photo{} -> :ok
+      _classified_or_deleted -> :ok
     end
   end
 
@@ -291,12 +306,13 @@ defmodule Flipper.Photos do
     end
   end
 
-  # Each answer can close a group.
-  defp save_note(photo, changes) do
+  # Each answer can close a group. The photo can be deleted while Claude reads it.
+  defp save_note(%Photo{id: id}, changes) do
     Repo.transaction(fn ->
-      {:ok, photo} = update_photo(photo, changes)
-      Oban.insert!(GroupPhotos.new(%{}))
-      photo
+      with %Photo{} = photo <- Repo.one(from p in Photo, where: p.id == ^id, lock: "FOR UPDATE") do
+        {:ok, _photo} = update_photo(photo, changes)
+        Oban.insert!(GroupPhotos.new(%{}))
+      end
     end)
   end
 

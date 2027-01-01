@@ -4,6 +4,8 @@ defmodule FlipperWeb.PhotoLive.Index do
   alias Flipper.Drafts.Grouping
   alias Flipper.Photos
 
+  import FlipperWeb.PhotoComponents
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -20,13 +22,36 @@ defmodule FlipperWeb.PhotoLive.Index do
         />
       </.form>
 
+      <.button
+        :if={MapSet.size(@selected) > 0}
+        id="delete-selected"
+        phx-click="delete_selected"
+        data-confirm={"Delete #{count(MapSet.size(@selected))}?"}
+      >
+        Delete {count(MapSet.size(@selected))}
+      </.button>
+
       <p :if={@empty?} id="no-photos">
         {if @show_drafted?, do: "No photos yet.", else: "No photos waiting for a draft."}
       </p>
 
       <.table id="photos" rows={@streams.photos}>
+        <:col :let={{_id, photo}} label="Select">
+          <input
+            :if={is_nil(photo.draft_id)}
+            id={"select-#{photo.id}"}
+            type="checkbox"
+            class="checkbox checkbox-sm"
+            checked={photo.id in @selected}
+            aria-label="Select photo"
+            phx-click="toggle"
+            phx-value-id={photo.id}
+          />
+        </:col>
         <:col :let={{_id, photo}} label="Photo">
-          <img src={~p"/photos/#{photo}"} alt="" loading="lazy" class="w-24 rounded" />
+          <.link navigate={~p"/photos/#{photo}"}>
+            <img src={~p"/photos/#{photo}/original"} alt="Photo" loading="lazy" class="w-24 rounded" />
+          </.link>
         </:col>
         <:col :let={{_id, photo}} label="Read as">
           <.classification photo={photo} />
@@ -42,45 +67,14 @@ defmodule FlipperWeb.PhotoLive.Index do
     """
   end
 
-  defp classification(%{photo: %{classification_error: error}} = assigns) when is_binary(error) do
-    ~H"""
-    <p class="text-error">{@photo.classification_error}</p>
-    <.button id={"retry-#{@photo.id}"} phx-click="retry" phx-value-id={@photo.id}>Retry</.button>
-    """
-  end
-
-  defp classification(%{photo: %{has_note: nil}} = assigns), do: ~H"Reading"
-  defp classification(%{photo: %{has_note: false}} = assigns), do: ~H"Item"
-
-  defp classification(assigns) do
-    ~H"""
-    <p class="font-semibold">Note</p>
-    <p class="whitespace-pre-line">{@photo.note_text}</p>
-    <dl>
-      <div :for={{label, value} <- details(@photo)}>
-        <dt class="inline">{label}:</dt>
-        <dd class="inline">{value}</dd>
-      </div>
-    </dl>
-    """
-  end
-
-  defp details(photo) do
-    [
-      {"SKU", photo.note_sku},
-      {"Price", photo.note_price && dollars(photo.note_price)},
-      {"Condition", photo.note_condition}
-    ]
-    |> Enum.filter(fn {_label, value} -> value end)
-  end
-
-  defp dollars(price), do: "$" <> (price |> Decimal.round(2) |> Decimal.to_string(:normal))
+  defp count(1), do: "1 photo"
+  defp count(number), do: "#{number} photos"
 
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket), do: Photos.subscribe()
 
-    {:ok, assign(socket, :page_title, "Photos")}
+    {:ok, assign(socket, page_title: "Photos", selected: MapSet.new())}
   end
 
   # The switch lives in the URL, so a refresh or Back keeps it.
@@ -110,14 +104,34 @@ defmodule FlipperWeb.PhotoLive.Index do
     {:noreply, load(socket)}
   end
 
+  def handle_event("toggle", %{"id" => id}, socket) do
+    id = String.to_integer(id)
+    selected = socket.assigns.selected
+
+    selected =
+      if id in selected, do: MapSet.delete(selected, id), else: MapSet.put(selected, id)
+
+    {:noreply, socket |> assign(:selected, selected) |> load()}
+  end
+
+  def handle_event("delete_selected", _params, socket) do
+    deleted = socket.assigns.selected |> MapSet.to_list() |> Photos.delete_inbox_photos()
+
+    {:noreply, socket |> put_flash(:info, "Deleted #{count(deleted)}.") |> load()}
+  end
+
   @impl true
   def handle_info(:photos_changed, socket), do: {:noreply, load(socket)}
 
-  # The lone notes are assigned first, since streamed rows render with them.
+  # The selection and lone notes are assigned first, since streamed rows render with them.
+  # A photo that is deleted or grouped into a draft leaves the selection.
   defp load(socket) do
     photos = if socket.assigns.show_drafted?, do: Photos.uploads(), else: Photos.inbox()
 
+    inbox = for %{draft_id: nil, id: id} <- photos, into: MapSet.new(), do: id
+
     socket
+    |> assign(:selected, MapSet.intersection(socket.assigns.selected, inbox))
     |> assign(:lone_notes, Grouping.lone_note_ids())
     |> assign(:empty?, photos == [])
     |> stream(:photos, photos, reset: true)

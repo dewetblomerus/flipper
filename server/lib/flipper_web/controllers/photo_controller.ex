@@ -3,7 +3,7 @@ defmodule FlipperWeb.PhotoController do
 
   alias Flipper.Photos
 
-  def show(conn, %{"id" => id}) do
+  def original(conn, %{"id" => id}) do
     send_photo(conn, id, :original)
   end
 
