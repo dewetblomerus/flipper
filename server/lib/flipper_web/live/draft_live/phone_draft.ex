@@ -1,12 +1,17 @@
 defmodule FlipperWeb.DraftLive.PhoneDraft do
   @moduledoc """
-  The page of a draft made from phone photos: its title, note, and item photos.
+  The page of a draft made from phone photos: its title, note, item photos, and
+  description.
   """
 
   use FlipperWeb, :html
 
+  alias FlipperWeb.DraftLive.Description
+
   attr :draft, Flipper.Drafts.Draft, required: true
   attr :flash, :map, required: true
+  attr :form, Phoenix.HTML.Form, required: true
+  attr :canned, :list, required: true
 
   def page(assigns) do
     {notes, items} = Enum.split_with(assigns.draft.photos, & &1.has_note)
@@ -62,6 +67,13 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
           class="aspect-square w-full rounded-lg bg-base-200 object-contain"
         />
       </div>
+
+      <Description.section
+        :if={@draft.state != "grouped"}
+        draft={@draft}
+        form={@form}
+        canned={@canned}
+      />
     </Layouts.app>
     """
   end
