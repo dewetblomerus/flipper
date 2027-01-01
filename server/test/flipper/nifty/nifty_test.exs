@@ -8,14 +8,14 @@ defmodule Flipper.NiftyTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: dir} do
+    # The config's values are restored, so no later test reaches Nifty.
+    config_dir = Application.fetch_env!(:flipper, :nifty_dir)
     Application.put_env(:flipper, :nifty_dir, dir)
-    Application.put_env(:flipper, :nifty_req_options, plug: {Req.Test, __MODULE__})
     shell = Mix.shell()
     Mix.shell(Mix.Shell.Process)
 
     on_exit(fn ->
-      Application.delete_env(:flipper, :nifty_dir)
-      Application.delete_env(:flipper, :nifty_req_options)
+      Application.put_env(:flipper, :nifty_dir, config_dir)
       Mix.shell(shell)
     end)
   end
@@ -34,7 +34,7 @@ defmodule Flipper.NiftyTest do
   defp stub_nifty(tool_result) do
     parent = self()
 
-    Req.Test.stub(__MODULE__, fn conn ->
+    Req.Test.stub(Flipper.Nifty, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
 
       case conn.request_path do
@@ -106,7 +106,7 @@ defmodule Flipper.NiftyTest do
   test "login serves the callback and saves the sign-in" do
     parent = self()
 
-    Req.Test.stub(__MODULE__, fn
+    Req.Test.stub(Flipper.Nifty, fn
       %{request_path: "/api/auth/oauth2/register"} = conn ->
         Req.Test.json(conn, %{client_id: "c"})
 

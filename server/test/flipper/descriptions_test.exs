@@ -6,9 +6,9 @@ defmodule Flipper.DescriptionsTest do
   alias Flipper.Descriptions
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Fixtures
   alias Flipper.Photos
   alias Flipper.Workers.ChooseDescription
-  alias Flipper.Workers.FetchDraft
   alias Flipper.Workers.PersonalizeDescription
 
   @goal "# Overall Goal & Directions\nThe personalization prompt."
@@ -20,7 +20,7 @@ defmodule Flipper.DescriptionsTest do
     %{towels: towels, new_item: new_item}
   end
 
-  test "photos_taken queues Claude's choice, which the job saves", %{towels: towels} do
+  test "the choice job saves Claude's choice", %{towels: towels} do
     draft = fetched_draft()
     assert_enqueued(worker: ChooseDescription, args: %{draft_id: draft.id})
 
@@ -236,11 +236,7 @@ defmodule Flipper.DescriptionsTest do
     assert "has already been taken" in errors_on(changeset).title
   end
 
-  defp fetched_draft do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=7")
-    :ok = perform_job(FetchDraft, %{draft_id: draft.id})
-    Repo.get!(Draft, draft.id)
-  end
+  defp fetched_draft, do: Repo.get!(Draft, Fixtures.photo_draft().id)
 
   defp put_modules(draft, modules) do
     snapshot = Repo.get_by!(Flipper.Drafts.Snapshot, draft_id: draft.id)

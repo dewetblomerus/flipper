@@ -1,10 +1,18 @@
-# Nifty test
+# Nifty
 
 Flipper sends drafts through [Nifty's MCP server](https://docs.nifty.ai/mcp-server/mcp-server). `mix nifty` tests that server ([findings](https://github.com/dewetblomerus/flipper/issues/22)).
 
 Flipper's unattended traffic is lighter than the agent use the server is built for.
 
-It runs from `server/` and does not start Flipper. The sign-in, tool schemas, and check log are in `~/.config/flipper/nifty/`, outside git.
+## Sign-in
+
+A person connects on `/nifty`. Nifty redirects back to `/nifty/callback` on the host in `PHX_HOST`. The sign-in is saved in `NIFTY_DIR`, or `~/.config/flipper/nifty/` in dev.
+
+A daily job makes one read call, which finds a dead sign-in. Nifty refuses a sign-in by answering a token refresh with 400 or 401, or a call with 401. Flipper then shows a Reconnect Nifty banner on every page, sends one Pushover alert, and sends Nifty nothing until a person reconnects.
+
+## Command line
+
+`mix nifty` runs from `server/` and does not start Flipper. It shares the dev sign-in. Tool schemas and the check log sit beside it.
 
 ```sh
 mix nifty login   # open the printed URL in a browser on the same machine

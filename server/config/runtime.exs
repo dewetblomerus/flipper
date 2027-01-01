@@ -8,20 +8,7 @@ config :flipper, FlipperWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 # Test hard-codes fake values in config/test.exs.
-if config_env() == :dev do
-  # One cookie file for every worktree.
-  config :flipper,
-         :ebay_cookie_path,
-         Path.join(System.user_home() || "/", "code/flipper/ebay_cookie")
-end
-
 if config_env() != :test do
-  # "false" stops the drafts list import at start and hourly.
-  config :flipper, :import_drafts, System.get_env("IMPORT_DRAFTS") != "false"
-
-  # The browser extension's token. Unset, the server refuses every extension request.
-  config :flipper, :extension_token, System.get_env("EXTENSION_TOKEN")
-
   config :flipper, :pushover,
     token: System.fetch_env!("PUSHOVER_TOKEN"),
     user: System.fetch_env!("PUSHOVER_USER")
@@ -71,5 +58,5 @@ if config_env() == :prod do
   config :flipper,
     seeds_dir: required.("SEEDS_DIR"),
     photo_dir: required.("PHOTO_DIR"),
-    ebay_cookie_path: required.("EBAY_COOKIE_PATH")
+    nifty_dir: required.("NIFTY_DIR")
 end

@@ -71,8 +71,14 @@ defmodule Flipper.Nifty.OAuth do
   def finish(_pending, _params), do: {:error, "The callback's state didn't match"}
 
   @doc """
+  Runs `fun` while no other process here reads or writes the sign-in, so a rotating refresh
+  token is used once.
+  """
+  def locked(fun), do: :global.trans({__MODULE__, self()}, fun, [node()])
+
+  @doc """
   Returns `{:ok, session, :reused | :refreshed}` with a usable access token, saving any
-  tokens Nifty rotates.
+  tokens Nifty rotates. `{:error, {:refused, message}}` means only a new sign-in helps.
   """
   def session do
     with {:ok, session} <- Store.read_session() do
@@ -96,7 +102,8 @@ defmodule Flipper.Nifty.OAuth do
     end
   end
 
-  defp refresh(_session), do: {:error, "The access token expired and there is no refresh token"}
+  defp refresh(_session),
+    do: {:error, {:refused, "The access token expired and there is no refresh token"}}
 
   defp save(session, %{"access_token" => access} = tokens) do
     session =
@@ -124,7 +131,11 @@ defmodule Flipper.Nifty.OAuth do
         {:ok, body}
 
       {:ok, %{status: status, body: body}} ->
-        {:error, "Nifty returned #{status} from #{path}#{reason(body)}"}
+        message = "Nifty returned #{status} from #{path}#{reason(body)}"
+
+        if status in [400, 401] and opts[:form][:grant_type] == "refresh_token",
+          do: {:error, {:refused, message}},
+          else: {:error, message}
 
       {:error, exception} ->
         {:error, "Nifty request failed: #{Exception.message(exception)}"}

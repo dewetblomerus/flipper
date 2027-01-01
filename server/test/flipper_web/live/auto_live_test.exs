@@ -4,12 +4,11 @@ defmodule FlipperWeb.AutoLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Flipper.Drafts
+  alias Flipper.Fixtures
   alias Flipper.Workers.EditPhoto
-  alias Flipper.Workers.FetchDraft
 
   test "has nothing to decide while no draft is waiting on a person", %{conn: conn} do
-    draft = fetched_draft(101)
+    draft = Fixtures.photo_draft()
 
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -29,8 +28,8 @@ defmodule FlipperWeb.AutoLiveTest do
   end
 
   test "shows the oldest draft first, and a pick shows the next", %{conn: conn} do
-    older = fetched_draft(201)
-    newer = fetched_draft(202)
+    older = Fixtures.photo_draft()
+    newer = Fixtures.photo_draft()
     edit(newer)
     edit(older)
 
@@ -50,7 +49,7 @@ defmodule FlipperWeb.AutoLiveTest do
   end
 
   test "shows a decision that arrives while the page is open", %{conn: conn} do
-    draft = fetched_draft(301)
+    draft = Fixtures.photo_draft()
     {:ok, view, _html} = live(conn, ~p"/")
 
     edit(draft)
@@ -61,8 +60,8 @@ defmodule FlipperWeb.AutoLiveTest do
   end
 
   test "keeps the shown draft when an older one starts waiting", %{conn: conn} do
-    older = fetched_draft(401)
-    newer = fetched_draft(402)
+    older = Fixtures.photo_draft()
+    newer = Fixtures.photo_draft()
     edit(newer)
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -77,8 +76,8 @@ defmodule FlipperWeb.AutoLiveTest do
   end
 
   test "redo edit moves on to the next draft", %{conn: conn} do
-    first = fetched_draft(501)
-    second = fetched_draft(502)
+    first = Fixtures.photo_draft()
+    second = Fixtures.photo_draft()
     edit(first)
     edit(second)
     {:ok, view, _html} = live(conn, ~p"/")
@@ -90,8 +89,8 @@ defmodule FlipperWeb.AutoLiveTest do
   end
 
   test "rotate keeps the shown draft", %{conn: conn} do
-    first = fetched_draft(601)
-    second = fetched_draft(602)
+    first = Fixtures.photo_draft()
+    second = Fixtures.photo_draft()
     edit(first)
     edit(second)
     {:ok, view, _html} = live(conn, ~p"/")
@@ -100,12 +99,6 @@ defmodule FlipperWeb.AutoLiveTest do
 
     assert shown?(view, first)
     refute shown?(view, second)
-  end
-
-  defp fetched_draft(ebay_draft_id) do
-    {:ok, draft} = Drafts.paste_url("https://www.ebay.com/lstng?draft_id=#{ebay_draft_id}")
-    :ok = perform_job(FetchDraft, %{draft_id: draft.id})
-    Drafts.get_draft!(draft.id)
   end
 
   defp edit(%{photos: [photo]} = draft) do

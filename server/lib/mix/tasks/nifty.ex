@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Nifty do
   @shortdoc "Tests Nifty's MCP server: login, check, tools, call"
   @moduledoc """
-  Tests Nifty's MCP server without starting Flipper, so nothing reaches eBay.
+  Tests Nifty's MCP server without starting Flipper.
 
       mix nifty login                # sign in through a browser
       mix nifty check                # read call with the saved sign-in
@@ -28,7 +28,7 @@ defmodule Mix.Tasks.Nifty do
 
     case command(args) do
       :ok -> :ok
-      {:error, message} -> Mix.raise(message)
+      {:error, error} -> Mix.raise(text(error))
     end
   end
 
@@ -98,6 +98,7 @@ defmodule Mix.Tasks.Nifty do
       end
 
     {status, message} = result
+    message = text(message)
     line = "#{timestamp()} check #{if status == :ok, do: message, else: "failed: " <> message}"
     Store.log(line)
 
@@ -127,6 +128,9 @@ defmodule Mix.Tasks.Nifty do
       Mcp.connect(session["access_token"])
     end
   end
+
+  defp text({:refused, message}), do: message
+  defp text(message), do: message
 
   defp timestamp, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 end

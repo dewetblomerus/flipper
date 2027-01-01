@@ -8,11 +8,9 @@ services:
     # The Pi's user, so it still owns the seed files.
     user: "${PUID:-1000}:${PGID:-1000}"
     env_file: .env
-    environment:
-      EBAY_COOKIE_PATH: /data/ebay/ebay_cookie
     volumes:
       - ${HOME}/flipper-data/photos:/data/photos
-      - ${HOME}/flipper-data/ebay:/data/ebay
+      - ${HOME}/flipper-data/nifty:/data/nifty
       - ./server/priv/repo/seeds:/data/seeds
     depends_on:
       postgres:

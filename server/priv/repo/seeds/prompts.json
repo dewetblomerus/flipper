@@ -34,5 +34,13 @@
       "",
       "sku, price, and condition come from the note. Copy the SKU exactly. Give the price as a number without a currency sign. Use null for anything the note does not say. Never guess."
     ]
+  },
+  {
+    "slug": "title",
+    "body": [
+      "You write eBay titles for second-hand items. The photos all show one item for sale, and the note is what the seller wrote about it.",
+      "",
+      "Lead with what a buyer would search for: brand, model, item type, then size, color, material, and era where the photos or note show them. Include flaws or missing parts only when they change what is being sold. Leave out the SKU, the price, bin numbers, and filler words. Never guess a brand or model you can't see."
+    ]
   }
 ]

@@ -19,8 +19,7 @@ The image builds a release. `.env.example` lists the required variables.
 Optional:
 
 - `PORT` (4000), `POOL_SIZE` (10)
-- `PHOTO_DIR`, `SEEDS_DIR`, `EBAY_COOKIE_PATH`: under `/data` in the image
-- `IMPORT_DRAFTS`: `false` in the image, which has no Python for photo edits
+- `PHOTO_DIR`, `SEEDS_DIR`, `NIFTY_DIR`: under `/data` in the image
 
 ## Raspberry Pi
 
@@ -62,5 +61,5 @@ Saves rewrite `server/priv/repo/seeds/`. Commit and push from the Pi, and pull o
 ### Data
 
 - Photos: `~/flipper-data/photos`
-- eBay cookie: `~/flipper-data/ebay`
+- Nifty sign-in: `~/flipper-data/nifty`
 - Database: the `flipper_postgres` volume

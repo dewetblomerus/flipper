@@ -2,9 +2,7 @@ defmodule Flipper.ReleaseConfigTest do
   # Sets environment variables.
   use ExUnit.Case, async: false
 
-  alias Flipper.Workers.ImportDrafts
-
-  @required ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SEEDS_DIR PHOTO_DIR EBAY_COOKIE_PATH)
+  @required ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SEEDS_DIR PHOTO_DIR NIFTY_DIR)
   @names @required ++ ~w(PUSHOVER_TOKEN PUSHOVER_USER ANTHROPIC_API_KEY)
 
   setup do
@@ -23,9 +21,5 @@ defmodule Flipper.ReleaseConfigTest do
 
       System.put_env(name, "x")
     end
-  end
-
-  test "the hourly import is left out while imports are off" do
-    refute List.keymember?(Flipper.Application.oban_config()[:cron][:crontab], ImportDrafts, 1)
   end
 end

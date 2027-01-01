@@ -42,7 +42,7 @@ defmodule FlipperWeb.AutoLive do
   end
 
   @impl true
-  def handle_info({event, _id}, socket) when event in [:draft_fetched, :draft_changed] do
+  def handle_info({:draft_changed, _id}, socket) do
     {:noreply, advance(socket)}
   end
 

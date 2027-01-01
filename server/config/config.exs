@@ -16,19 +16,12 @@ config :flipper,
 
 config :flipper, Oban,
   repo: Flipper.Repo,
-  # Every eBay cookie request runs in ebay_cookie_requests. The cooldown jitters its job
-  # starts, at least 5s apart. Photo edits never reach eBay, so photos has no cooldown.
-  queues: [
-    ebay_cookie_requests: [limit: 1, dispatch_cooldown: :timer.seconds(10)],
-    photos: 2,
-    ai: 1,
-    upkeep: 1
-  ],
+  queues: [photos: 2, ai: 1, upkeep: 1],
   cron: [
     crontab: [
-      {"@hourly", Flipper.Workers.ImportDrafts},
-      {"* * * * *", Flipper.Workers.RecordLostEbayWrites},
-      {"* * * * *", Flipper.Workers.RecordLostClassifications}
+      {"@daily", Flipper.Workers.CheckNifty},
+      {"* * * * *", Flipper.Workers.RecordLostClassifications},
+      {"* * * * *", Flipper.Workers.GroupPhotos}
     ]
   ],
   pruner: [max_age: {7, :days}],
@@ -82,7 +75,8 @@ config :logger, :default_formatter,
 config :phoenix, :json_library, Jason
 
 # Keep secrets out of logged params.
-config :phoenix, :filter_parameters, ["ebay_cookie"]
+# "code" is Nifty's one-time sign-in code.
+config :phoenix, :filter_parameters, ["password", "code"]
 
 # Linux disk cache counts as used memory, so turn this alarm off.
 config :os_mon, system_memory_high_watermark: 1.0
