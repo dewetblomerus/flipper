@@ -33,6 +33,13 @@ defmodule FlipperWeb.NiftyLiveTest do
     assert {:connected, _since} = Nifty.status()
   end
 
+  test "every page says to connect until Nifty is connected", %{conn: conn} do
+    assert conn |> get(~p"/drafts") |> html_response(200) =~ "Connect Nifty."
+
+    sign_in(System.os_time(:second) + 3600)
+    refute conn |> get(~p"/drafts") |> html_response(200) =~ "nifty-banner"
+  end
+
   test "a return this browser didn't start saves nothing", %{conn: conn} do
     conn = get(conn, ~p"/nifty/callback?code=x&state=y")
 
@@ -49,7 +56,7 @@ defmodule FlipperWeb.NiftyLiveTest do
     assert_received {:mcp, "tools/call"}
     assert {:connected, _since} = Nifty.status()
     {:ok, view, _html} = live(conn, ~p"/drafts")
-    refute render(view) =~ "Reconnect Nifty"
+    refute render(view) =~ "nifty-banner"
   end
 
   test "a refused refresh shows the banner, alerts once, and sends nothing more", %{conn: conn} do
@@ -104,7 +111,7 @@ defmodule FlipperWeb.NiftyLiveTest do
     assert {:ok, _session} = Nifty.finish_sign_in(pending, %{"state" => "s", "code" => "x"})
 
     assert has_element?(view, "#nifty-state", "Connected since")
-    refute conn |> get(~p"/drafts") |> html_response(200) =~ "Reconnect Nifty."
+    refute conn |> get(~p"/drafts") |> html_response(200) =~ "nifty-banner"
   end
 
   test "the alert links to the page, and fails so it can retry" do

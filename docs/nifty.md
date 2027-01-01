@@ -8,6 +8,8 @@ Flipper's unattended traffic is lighter than the agent use the server is built f
 
 A person connects on `/nifty`. Nifty redirects back to `/nifty/callback` on the host in `PHX_HOST`. The sign-in is saved in `NIFTY_DIR`, or `~/.config/flipper/nifty/` in dev.
 
+Until a person connects, every page shows a Connect Nifty banner.
+
 A daily job makes one read call, which finds a dead sign-in. Nifty refuses a sign-in by answering a token refresh with 400 or 401, or a call with 401. Flipper then shows a Reconnect Nifty banner on every page, sends one Pushover alert, and sends Nifty nothing until a person reconnects.
 
 ## Command line
