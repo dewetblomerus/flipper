@@ -1,6 +1,7 @@
 defmodule FlipperWeb.PhotoLive.Index do
   use FlipperWeb, :live_view
 
+  alias Flipper.Drafts.Grouping
   alias Flipper.Photos
 
   @impl true
@@ -15,6 +16,12 @@ defmodule FlipperWeb.PhotoLive.Index do
         </:col>
         <:col :let={{_id, photo}} label="Read as">
           <.classification photo={photo} />
+        </:col>
+        <:col :let={{_id, photo}} label="Draft">
+          <.link :if={photo.draft} navigate={~p"/drafts/#{photo.draft}"} class="link">
+            {photo.draft.title || "Draft #{photo.draft.id}"}
+          </.link>
+          <span :if={photo.id in @lone_notes}>No item photos</span>
         </:col>
       </.table>
     </Layouts.app>
@@ -59,18 +66,23 @@ defmodule FlipperWeb.PhotoLive.Index do
   def mount(_params, _session, socket) do
     if connected?(socket), do: Photos.subscribe()
 
-    {:ok, socket |> assign(:page_title, "Photos") |> stream(:photos, Photos.inbox())}
+    {:ok, socket |> assign(:page_title, "Photos") |> load()}
   end
 
   @impl true
   def handle_event("retry", %{"id" => id}, socket) do
     # A refused retry means the page is behind, and the reload below shows why.
     Photos.retry_classification(String.to_integer(id))
-    {:noreply, reload(socket)}
+    {:noreply, load(socket)}
   end
 
   @impl true
-  def handle_info(:photos_changed, socket), do: {:noreply, reload(socket)}
+  def handle_info(:photos_changed, socket), do: {:noreply, load(socket)}
 
-  defp reload(socket), do: stream(socket, :photos, Photos.inbox(), reset: true)
+  # The lone notes are assigned first, since streamed rows render with them.
+  defp load(socket) do
+    socket
+    |> assign(:lone_notes, Grouping.lone_note_ids())
+    |> stream(:photos, Photos.uploads(), reset: true)
+  end
 end

@@ -40,7 +40,8 @@ defmodule Flipper.SeedsTest do
     assert Seeds.read(:prompts, dir) == [
              %{slug: "classification", body: "Choose well."},
              %{slug: "personalization", body: "The personalization prompt."},
-             %{slug: "sticky_note", body: "The sticky_note prompt."}
+             %{slug: "sticky_note", body: "The sticky_note prompt."},
+             %{slug: "title", body: "The title prompt."}
            ]
   end
 

@@ -28,7 +28,8 @@ config :flipper, Oban,
     crontab: [
       {"@hourly", Flipper.Workers.ImportDrafts},
       {"* * * * *", Flipper.Workers.RecordLostEbayWrites},
-      {"* * * * *", Flipper.Workers.RecordLostClassifications}
+      {"* * * * *", Flipper.Workers.RecordLostClassifications},
+      {"* * * * *", Flipper.Workers.GroupPhotos}
     ]
   ],
   pruner: [max_age: {7, :days}],

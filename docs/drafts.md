@@ -44,7 +44,15 @@ Pasting an id that already exists opens that draft.
 
 Chrome on Android installs Flipper from `manifest.webmanifest`, which puts Flipper in the share menu. Sharing photos posts them to `POST /share`, up to 500 MB at once. The originals are saved to the uploads inbox, `uploads/inbox/`, as photos without a draft, and `/share` says how many were saved. JPEG, PNG, WebP, and HEIC are accepted. The post carries no CSRF token, so a post from another website is refused. Installing and sharing need HTTPS.
 
-Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox, and shows each photo as Reading, Item, Note with those details, or the error with Retry. Each minute, an unread photo with no job left to run it gets an error, so Retry shows. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
+Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox, then the photos of phone drafts with a link to each draft. It shows each photo as Reading, Item, Note with those details, or the error with Retry. Each minute, an unread photo with no job left to run it gets an error, so Retry shows. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
+
+## Phone drafts
+
+In capture order, a sticky note closes the group of item photos before it, and each group becomes a draft in `grouped`. Grouping stops at the first unread photo, which could be a note. Photos after the last note wait in the inbox for a later upload. A note with no item photos before it stays in the inbox, and `/photos` says so. Grouping runs after each photo is read, and each minute.
+
+The draft takes the note's SKU. The note's price, condition, and text stay on its photo, which belongs to the draft and is not one of its item photos. The photos move to `uploads/drafts/<folder>/`, where `folder` is a UUIDv7 saved on the draft. They are linked there first, and leave the inbox once the database points to them.
+
+One job sends up to 24 item photos, each at most 1568 px on a side, with the note's text and condition and the `title` prompt to Claude. The title is at most 80 characters, and the draft moves to `titled`. `/drafts/:id` shows the title, the note, and the item photos, or Writing title, or the error with Retry. A phone draft has no `ebay_draft_id` and no photo edit, and nothing sends it to eBay.
 
 # To-do
 

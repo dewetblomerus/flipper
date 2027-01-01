@@ -82,6 +82,10 @@ defmodule Flipper.Drafts do
     update_state(draft, "awaiting_sku")
   end
 
+  def transition(%Draft{state: "grouped"} = draft, :titled) do
+    update_state(draft, "titled")
+  end
+
   def transition(%Draft{state: "photos_taken"} = draft, :photo_edits_drafted) do
     update_state(draft, "photo_edits_drafted")
   end

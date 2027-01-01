@@ -3,13 +3,21 @@ defmodule FlipperWeb.DraftLive.Show do
 
   alias Flipper.Descriptions
   alias Flipper.Drafts
+  alias Flipper.Drafts.Titles
   alias Flipper.Ebay.Sync
   alias Flipper.Photos
+  alias FlipperWeb.DraftLive.PhoneDraft
 
   # The photo pick is locked from its approval on.
   @photo_locked ~w(photo_edits_approved field_removals_drafted field_removals_approved finished)
 
   @impl true
+  def render(%{draft: %{folder: folder}} = assigns) when is_binary(folder) do
+    ~H"""
+    <PhoneDraft.page draft={@draft} flash={@flash} />
+    """
+  end
+
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} width="max-w-5xl">
@@ -226,6 +234,14 @@ defmodule FlipperWeb.DraftLive.Show do
   end
 
   def handle_event("pick_description", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("retry_title", _params, socket) do
+    case Titles.retry(socket.assigns.draft.id) do
+      :ok -> {:noreply, reload(socket)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "Could not retry the title.")}
+    end
+  end
 
   @impl true
   def handle_event("retry_description", _params, socket) do

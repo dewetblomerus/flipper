@@ -15,6 +15,8 @@ defmodule Flipper.Ai do
   @max_side 8000
   # Claude scales a larger photo down to this.
   @shrunk_side 2576
+  # Keeps a request with many photos under the API's 32 MB.
+  @set_side 1568
   @image_types ~w(image/jpeg image/png image/gif image/webp)
 
   @doc """
@@ -70,6 +72,24 @@ defmodule Flipper.Ai do
     end
   end
 
+  @doc """
+  Writes a listing title from an item's photos. Returns `{:ok, title}` or
+  `{:error, message}`.
+  """
+  def write_title(prompt, facts, photos) do
+    schema = object(title: %{type: "string"})
+
+    with {:ok, images} <- image_blocks(photos, @set_side, @set_side),
+         {:ok, body} <- request(body(prompt, facts, images, schema, "low", @model)),
+         {:ok, %{"title" => title}} when is_binary(title) <- answer(body),
+         title when title != "" <- String.trim(title) do
+      {:ok, title}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, "Claude wrote no title"}
+    end
+  end
+
   defp nullable(type), do: %{anyOf: [%{type: type}, %{type: "null"}]}
 
   defp object(properties) do
@@ -82,20 +102,20 @@ defmodule Flipper.Ai do
   end
 
   defp ask(prompt, facts, {path, content_type}, schema, effort, model \\ @model) do
-    with {:ok, image} <- image_block(path, content_type),
-         {:ok, body} <- request(body(prompt, facts, image, schema, effort, model)) do
+    with {:ok, images} <- image_blocks([{path, content_type}], @max_side, @shrunk_side),
+         {:ok, body} <- request(body(prompt, facts, images, schema, effort, model)) do
       answer(body)
     end
   end
 
-  defp body(prompt, facts, image, schema, effort, model) do
+  defp body(prompt, facts, images, schema, effort, model) do
     %{
       model: model,
       max_tokens: 4000,
       system: prompt,
       output_config: %{effort: effort, format: %{type: "json_schema", schema: schema}},
       messages: [
-        %{role: "user", content: [image | text_blocks(facts)]}
+        %{role: "user", content: images ++ text_blocks(facts)}
       ]
     }
     |> put_fallbacks(model)
@@ -113,9 +133,19 @@ defmodule Flipper.Ai do
     [%{type: "text", text: text}]
   end
 
-  defp image_block(path, type) when type in @image_types do
+  defp image_blocks(photos, max_side, shrunk_side) do
+    photos
+    |> Enum.reduce_while({:ok, []}, fn {path, type}, {:ok, blocks} ->
+      case image_block(path, type, max_side, shrunk_side) do
+        {:ok, block} -> {:cont, {:ok, blocks ++ [block]}}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  defp image_block(path, type, max_side, shrunk_side) when type in @image_types do
     with {:ok, data} <- read(path),
-         {:ok, data, type} <- fit(data, type) do
+         {:ok, data, type} <- fit(data, type, max_side, shrunk_side) do
       {:ok,
        %{
          type: "image",
@@ -124,7 +154,8 @@ defmodule Flipper.Ai do
     end
   end
 
-  defp image_block(_path, type), do: {:error, "Claude can't read #{type} photos"}
+  defp image_block(_path, type, _max_side, _shrunk_side),
+    do: {:error, "Claude can't read #{type} photos"}
 
   defp read(path) do
     case File.read(path) do
@@ -133,26 +164,26 @@ defmodule Flipper.Ai do
     end
   end
 
-  # A photo over the API's limits is sent as a smaller JPEG. The file stays as it is.
-  defp fit(data, type) do
-    if too_large?(data), do: shrink(data), else: {:ok, data, type}
+  # A photo over the limits is sent as a smaller JPEG. The file stays as it is.
+  defp fit(data, type, max_side, shrunk_side) do
+    if too_large?(data, max_side), do: shrink(data, shrunk_side), else: {:ok, data, type}
   end
 
-  defp too_large?(data) when byte_size(data) > @max_bytes, do: true
+  defp too_large?(data, _max_side) when byte_size(data) > @max_bytes, do: true
 
   # An unreadable header is left for the API to judge.
-  defp too_large?(data) do
+  defp too_large?(data, max_side) do
     case Image.new_from_buffer(data) do
-      {:ok, image} -> max(Image.width(image), Image.height(image)) > @max_side
+      {:ok, image} -> max(Image.width(image), Image.height(image)) > max_side
       {:error, _reason} -> false
     end
   end
 
   # The thumbnail is turned upright, as the photo's EXIF orientation says.
-  defp shrink(data) do
+  defp shrink(data, side) do
     with {:ok, image} <-
-           Operation.thumbnail_buffer(data, @shrunk_side,
-             height: @shrunk_side,
+           Operation.thumbnail_buffer(data, side,
+             height: side,
              size: :VIPS_SIZE_DOWN
            ),
          {:ok, jpeg} <- Image.write_to_buffer(image, ".jpg[Q=85]") do

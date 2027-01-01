@@ -16,8 +16,10 @@ erDiagram
 
     drafts {
         bigint id PK
-        string ebay_draft_id UK "not null"
+        string ebay_draft_id UK
+        string folder UK
         string title
+        string title_error
         string sku
         string state "not null"
         string fetch_error
@@ -82,7 +84,7 @@ erDiagram
 ## Notes
 
 - Primary keys are `bigint`. Timestamps are UTC instants (`utc_datetime_usec`).
-- `drafts.state` is the current state name: `started`, `awaiting_sku`, `photos_taken`, `photo_edits_drafted`, `photo_edits_approved`, `field_removals_drafted`, `field_removals_approved`, `finished`. Allowed moves live in code. A transition adds a state name or returns to an earlier one. Drafts already past that point stay where they are.
+- `drafts.state` is the current state name: `started`, `awaiting_sku`, `grouped`, `titled`, `photos_taken`, `photo_edits_drafted`, `photo_edits_approved`, `field_removals_drafted`, `field_removals_approved`, `finished`. Allowed moves live in code. A transition adds a state name or returns to an earlier one. Drafts already past that point stay where they are.
 - A draft in `started` has not been read from eBay yet. `awaiting_sku` means eBay showed it without both photos and a SKU. `title` and `sku` may be empty.
 - `drafts.sku` is the Seller Hub Custom label.
 - `drafts.fetch_error` is the last failed read of the Seller Hub draft. A successful read clears it.
@@ -91,6 +93,9 @@ erDiagram
 - `drafts.approved_removals` holds the eBay field names approved for removal. `ebay_error` is the last failed eBay update. Retry clears it.
 - `draft_snapshots.modules` is the Seller Hub draft as the fetch job last read it, keyed by eBay module name, without upload tokens. A draft has at most one. Deleting a draft deletes it.
 - `drafts.ebay_draft_id` is the Seller Hub `draft_id`, from a pasted eBay draft URL or the drafts list. It is unique. See [Drafts](drafts.md).
+- A draft made from phone photos has a `folder`, the UUIDv7 that names its photo directory. Every draft has a `folder` or an `ebay_draft_id`, and a check constraint enforces that.
+- A phone draft starts in `grouped` and moves to `titled` when Claude writes its title. `title_error` is the last failed title. Retry clears it.
+- A phone draft's note is its photo with `has_note`, at the last `position`.
 - `photos.position` is unique per draft. Deleting a draft deletes its photos.
 - A photo without a draft is in the uploads inbox. `draft_id` and `position` are both null or both set.
 - `photos.captured_at` is when a shared photo was taken, from its EXIF data. A time without an offset is read as UTC. It is null when the file has none.
@@ -104,7 +109,7 @@ erDiagram
 - Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit and the description is chosen and personalized.
 - Seeds fill each empty table from its file in `server/priv/repo/seeds/`. Seeds never overwrite.
 - `photos.has_note` says whether the photo is a sticky note, and is null until Claude answers. `note_text`, `note_sku`, `note_price`, and `note_condition` are what the note says, each null when it doesn't. `classification_error` is the last failed classification. Retry clears it.
-- `prompts.slug` is `classification`, `personalization`, or `sticky_note`. The app reads prompts by slug. The slug is set on create only.
+- `prompts.slug` is `classification`, `personalization`, `sticky_note`, or `title`. The app reads prompts by slug. The slug is set on create only.
 - `canned_descriptions.personalize_prompt` follows the personalization prompt.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.description` is the text saved to eBay. The pick writes it.

@@ -21,5 +21,5 @@
 - Every request that carries the eBay cookie, anywhere in the application, goes through the `ebay_cookie_requests` Oban queue. It has a limit of 1 per node.
 - `ebay_cookie_requests` has a jittered 10s dispatch cooldown, so its jobs start at least 5s apart.
 - Writes to eBay run first, then a person's reads, then unattended reads.
-- The automated steps are the drafts import, the photo edit, the description choice, its personalization, the field removals, and the sticky-note reading. Further automations are new states and jobs.
+- The automated steps are the drafts import, the photo edit, the description choice, its personalization, the field removals, the sticky-note reading, the photo grouping, and phone draft titles. Further automations are new states and jobs.
 - Runs on one laptop and serves the LAN. One database holds everything.
