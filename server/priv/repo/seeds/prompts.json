@@ -22,5 +22,17 @@
       "",
       "Focus on whatever is most relevant to selling each item."
     ]
+  },
+  {
+    "slug": "sticky_note",
+    "body": [
+      "You look at one photo from a second-hand seller's phone. It shows either an item for sale, or a sticky note the seller wrote about an item.",
+      "",
+      "has_note is true only when the photo is of the seller's note. Tags, labels, and packaging that belong to the item are not notes.",
+      "",
+      "note_text is all the text on the note, exactly as written.",
+      "",
+      "sku, price, and condition come from the note. Copy the SKU exactly. Give the price as a number without a currency sign. Use null for anything the note does not say. Never guess."
+    ]
   }
 ]

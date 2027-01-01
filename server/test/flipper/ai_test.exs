@@ -2,6 +2,8 @@ defmodule Flipper.AiTest do
   use ExUnit.Case, async: true
 
   alias Flipper.Ai
+  alias Vix.Vips.Image
+  alias Vix.Vips.Operation
 
   @titles ["Cosmetics", "New item"]
   @facts [{"Title", "Lipstick"}, {"Condition", "New"}]
@@ -92,6 +94,61 @@ defmodule Flipper.AiTest do
   test "refuses a photo type Claude can't read", %{photo: {path, _type}} do
     assert {:error, "Claude can't read image/heic photos"} =
              Ai.choose("Choose one.", @facts, {path, "image/heic"}, @titles)
+  end
+
+  test "read_note asks Haiku about the photo alone", %{photo: photo} do
+    parent = self()
+
+    Req.Test.stub(Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(parent, {:request, Jason.decode!(body)})
+      Req.Test.json(conn, answer(~s({"has_note":false})))
+    end)
+
+    assert {:ok, %{"has_note" => false}} = Ai.read_note("Read it.", photo)
+
+    assert_received {:request, body}
+    assert body["model"] == "claude-haiku-5-5"
+    refute Map.has_key?(body, "fallbacks")
+    assert [%{"type" => "image"}] = hd(body["messages"])["content"]
+  end
+
+  for {name, width, height} <- [{"wide", 8200, 100}, {"heavy", 3000, 3000}] do
+    test "sends a smaller copy of a #{name} photo, and keeps the file", %{photo: {path, _type}} do
+      data = png(unquote(name), unquote(width), unquote(height))
+      File.write!(path, data)
+      parent = self()
+
+      Req.Test.stub(Ai, fn conn ->
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        send(parent, {:request, Jason.decode!(body)})
+        Req.Test.json(conn, answer(~s({"has_note":false})))
+      end)
+
+      assert {:ok, _answer} = Ai.read_note("Read it.", {path, "image/png"})
+
+      assert_received {:request, body}
+      assert [%{"source" => source}] = hd(body["messages"])["content"]
+      assert source["media_type"] == "image/jpeg"
+
+      {:ok, sent} = Image.new_from_buffer(Base.decode64!(source["data"]))
+      assert max(Image.width(sent), Image.height(sent)) == 2576
+      assert File.read!(path) == data
+    end
+  end
+
+  # Uncompressed, a big enough square passes the byte limit.
+  defp png("heavy", width, height) do
+    {:ok, image} = Operation.black(width, height)
+    {:ok, data} = Image.write_to_buffer(image, ".png[compression=0]")
+    true = byte_size(data) > 7_500_000
+    data
+  end
+
+  defp png("wide", width, height) do
+    {:ok, image} = Operation.black(width, height)
+    {:ok, data} = Image.write_to_buffer(image, ".png")
+    data
   end
 
   defp answer(text) do

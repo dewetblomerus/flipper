@@ -61,6 +61,12 @@ erDiagram
         boolean use_edited
         string edited_ebay_url
         datetime replaced_on_ebay_at
+        boolean has_note
+        text note_text
+        text note_sku
+        decimal note_price
+        text note_condition
+        text classification_error
         datetime inserted_at
         datetime updated_at
     }
@@ -97,7 +103,8 @@ erDiagram
 - A draft reaches `photos_taken` from `started` or `awaiting_sku` only with both photos and a SKU.
 - Reaching `photos_taken` enqueues one Oban edit job for the first photo. Later photos are not cropped. The draft moves to `photo_edits_drafted` when that photo has an edit and the description is chosen and personalized.
 - Seeds fill each empty table from its file in `server/priv/repo/seeds/`. Seeds never overwrite.
-- `prompts.slug` is `classification` or `personalization`. The app reads prompts by slug. The slug is set on create only.
+- `photos.has_note` says whether the photo is a sticky note, and is null until Claude answers. `note_text`, `note_sku`, `note_price`, and `note_condition` are what the note says, each null when it doesn't. `classification_error` is the last failed classification. Retry clears it.
+- `prompts.slug` is `classification`, `personalization`, or `sticky_note`. The app reads prompts by slug. The slug is set on create only.
 - `canned_descriptions.personalize_prompt` follows the personalization prompt.
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.description` is the text saved to eBay. The pick writes it.

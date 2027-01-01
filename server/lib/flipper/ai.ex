@@ -1,11 +1,20 @@
 defmodule Flipper.Ai do
   @moduledoc """
-  Asks Claude about a draft, from facts about it and a photo. Each answer follows a JSON
+  Asks Claude about a photo, and about facts on its draft. Each answer follows a JSON
   schema.
   """
 
+  alias Vix.Vips.Image
+  alias Vix.Vips.Operation
+
   @url "https://api.anthropic.com/v1/messages"
   @model "claude-opus-5-5"
+  @note_model "claude-haiku-5-5"
+  # The API takes 10 MB of base64, which is 7.5 MB of file, and 8000px a side.
+  @max_bytes 7_500_000
+  @max_side 8000
+  # Claude scales a larger photo down to this.
+  @shrunk_side 2576
   @image_types ~w(image/jpeg image/png image/gif image/webp)
 
   @doc """
@@ -39,6 +48,30 @@ defmodule Flipper.Ai do
     end
   end
 
+  @doc """
+  Says whether the photo is a sticky note, and reads it. Returns `{:ok, answer}` with
+  `"has_note"`, `"note_text"`, `"sku"`, `"price"`, and `"condition"`, or
+  `{:error, message}`.
+  """
+  def read_note(prompt, photo) do
+    schema =
+      object(
+        has_note: %{type: "boolean"},
+        note_text: nullable("string"),
+        sku: nullable("string"),
+        price: nullable("number"),
+        condition: nullable("string")
+      )
+
+    case ask(prompt, [], photo, schema, "low", @note_model) do
+      {:ok, %{"has_note" => has_note} = answer} when is_boolean(has_note) -> {:ok, answer}
+      {:ok, _answer} -> {:error, "Claude didn't say whether the photo is a note"}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp nullable(type), do: %{anyOf: [%{type: type}, %{type: "null"}]}
+
   defp object(properties) do
     %{
       type: "object",
@@ -48,43 +81,86 @@ defmodule Flipper.Ai do
     }
   end
 
-  defp ask(prompt, facts, {path, content_type}, schema, effort) do
+  defp ask(prompt, facts, {path, content_type}, schema, effort, model \\ @model) do
     with {:ok, image} <- image_block(path, content_type),
-         {:ok, body} <- request(body(prompt, facts, image, schema, effort)) do
+         {:ok, body} <- request(body(prompt, facts, image, schema, effort, model)) do
       answer(body)
     end
   end
 
-  defp body(prompt, facts, image, schema, effort) do
-    text = Enum.map_join(facts, "\n", fn {label, value} -> "#{label}: #{value}" end)
-
+  defp body(prompt, facts, image, schema, effort, model) do
     %{
-      model: @model,
+      model: model,
       max_tokens: 4000,
-      fallbacks: "default",
       system: prompt,
       output_config: %{effort: effort, format: %{type: "json_schema", schema: schema}},
       messages: [
-        %{role: "user", content: [image, %{type: "text", text: text}]}
+        %{role: "user", content: [image | text_blocks(facts)]}
       ]
     }
+    |> put_fallbacks(model)
+  end
+
+  # Haiku has no server-side fallback.
+  defp put_fallbacks(body, @model), do: Map.put(body, :fallbacks, "default")
+  defp put_fallbacks(body, _model), do: body
+
+  # The API refuses an empty text block.
+  defp text_blocks([]), do: []
+
+  defp text_blocks(facts) do
+    text = Enum.map_join(facts, "\n", fn {label, value} -> "#{label}: #{value}" end)
+    [%{type: "text", text: text}]
   end
 
   defp image_block(path, type) when type in @image_types do
-    case File.read(path) do
-      {:ok, data} ->
-        {:ok,
-         %{
-           type: "image",
-           source: %{type: "base64", media_type: type, data: Base.encode64(data)}
-         }}
-
-      {:error, reason} ->
-        {:error, "photo unreadable: #{:file.format_error(reason)}"}
+    with {:ok, data} <- read(path),
+         {:ok, data, type} <- fit(data, type) do
+      {:ok,
+       %{
+         type: "image",
+         source: %{type: "base64", media_type: type, data: Base.encode64(data)}
+       }}
     end
   end
 
   defp image_block(_path, type), do: {:error, "Claude can't read #{type} photos"}
+
+  defp read(path) do
+    case File.read(path) do
+      {:ok, data} -> {:ok, data}
+      {:error, reason} -> {:error, "photo unreadable: #{:file.format_error(reason)}"}
+    end
+  end
+
+  # A photo over the API's limits is sent as a smaller JPEG. The file stays as it is.
+  defp fit(data, type) do
+    if too_large?(data), do: shrink(data), else: {:ok, data, type}
+  end
+
+  defp too_large?(data) when byte_size(data) > @max_bytes, do: true
+
+  # An unreadable header is left for the API to judge.
+  defp too_large?(data) do
+    case Image.new_from_buffer(data) do
+      {:ok, image} -> max(Image.width(image), Image.height(image)) > @max_side
+      {:error, _reason} -> false
+    end
+  end
+
+  # The thumbnail is turned upright, as the photo's EXIF orientation says.
+  defp shrink(data) do
+    with {:ok, image} <-
+           Operation.thumbnail_buffer(data, @shrunk_side,
+             height: @shrunk_side,
+             size: :VIPS_SIZE_DOWN
+           ),
+         {:ok, jpeg} <- Image.write_to_buffer(image, ".jpg[Q=85]") do
+      {:ok, jpeg, "image/jpeg"}
+    else
+      {:error, reason} -> {:error, "photo couldn't be shrunk: #{reason}"}
+    end
+  end
 
   defp request(body) do
     opts = Application.fetch_env!(:flipper, :anthropic)

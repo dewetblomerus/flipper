@@ -13,7 +13,7 @@
 - Reading and writing a Seller Hub draft use the seller's session. No public eBay API edits a draft; Flipper uses the [private one](ebay/README.md). Every write to eBay stays behind an approval, and each approval is a draft state.
 - The photo pick also approves the chosen description and every drafted field removal.
 - One job saves the photo, the description, and the field removals to eBay in one request.
-- Canned descriptions and the classification and personalization prompts live in the database so a person can edit them.
+- Canned descriptions and the prompts live in the database so a person can edit them.
 - Every save in the web UI rewrites that table's JSON file in `server/priv/repo/seeds/`, for git. Seeds fill each empty table from its file, so `mix ecto.reset` restores them. A release uses `SEEDS_DIR` and `/app/bin/seed`.
 - Every page but `/prompts` sends the person to create the first missing prompt, at `/prompts/new?slug=…`.
 - Claude answers in a JSON schema, so a choice is always an existing canned title.
@@ -21,5 +21,5 @@
 - Every request that carries the eBay cookie, anywhere in the application, goes through the `ebay_cookie_requests` Oban queue. It has a limit of 1 per node.
 - `ebay_cookie_requests` has a jittered 10s dispatch cooldown, so its jobs start at least 5s apart.
 - Writes to eBay run first, then a person's reads, then unattended reads.
-- The automated steps are the drafts import, the photo edit, the description choice, its personalization, and the field removals. Further automations are new states and jobs.
+- The automated steps are the drafts import, the photo edit, the description choice, its personalization, the field removals, and the sticky-note reading. Further automations are new states and jobs.
 - Runs on one laptop and serves the LAN. One database holds everything.

@@ -44,6 +44,8 @@ Pasting an id that already exists opens that draft.
 
 Chrome on Android installs Flipper from `manifest.webmanifest`, which puts Flipper in the share menu. Sharing photos posts them to `POST /share`, up to 500 MB at once. The originals are saved to the uploads inbox, `uploads/inbox/`, as photos without a draft, and `/share` says how many were saved. JPEG, PNG, WebP, and HEIC are accepted. The post carries no CSRF token, so a post from another website is refused. Installing and sharing need HTTPS.
 
+Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox, and shows each photo as Reading, Item, Note with those details, or the error with Retry. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
+
 # To-do
 
 ## Published listing

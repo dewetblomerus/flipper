@@ -11,7 +11,8 @@ defmodule Flipper.Prompts do
 
   @descriptions %{
     "classification" => "Chooses the canned description that fits an item best.",
-    "personalization" => "Writes the sentences that help buyers find an item."
+    "personalization" => "Writes the sentences that help buyers find an item.",
+    "sticky_note" => "Tells sticky-note photos from item photos, and reads the note."
   }
   @slugs Map.keys(@descriptions)
 

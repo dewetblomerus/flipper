@@ -1,18 +1,23 @@
 defmodule Flipper.Photos do
   @moduledoc """
-  Keeps uploaded photos in the inbox, edits a draft's first photo, and records the person's
-  pick of the edit or the original.
+  Keeps uploaded photos in the inbox, reads their sticky notes, edits a draft's first
+  photo, and records the person's pick of the edit or the original.
   """
 
   import Ecto.Query
 
+  alias Flipper.Ai
   alias Flipper.Descriptions
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
   alias Flipper.Photos.Exif
   alias Flipper.Photos.Photo
+  alias Flipper.Prompts
   alias Flipper.Repo
+  alias Flipper.Workers.ClassifyPhoto
   alias Flipper.Workers.EditPhoto
+
+  @topic "photos"
 
   @brightness_range 50..200
   @brightness_step 10
@@ -42,14 +47,65 @@ defmodule Flipper.Photos do
   def upload_types, do: @upload_extensions |> Map.keys() |> Enum.sort()
 
   @doc """
-  Saves each accepted upload's original to the inbox, and returns the saved photos.
+  Saves each accepted upload's original to the inbox, queues its classification, and
+  returns the saved photos.
   """
   def save_uploads(uploads) do
     # Photos without a capture time keep their file name order.
-    uploads
-    |> Enum.filter(&is_map_key(@upload_extensions, &1.content_type))
-    |> Enum.sort_by(& &1.filename)
-    |> Enum.map(&save_upload/1)
+    photos =
+      uploads
+      |> Enum.filter(&is_map_key(@upload_extensions, &1.content_type))
+      |> Enum.sort_by(& &1.filename)
+      |> Enum.map(&save_upload/1)
+
+    broadcast_changed()
+    photos
+  end
+
+  @doc """
+  Sends `:photos_changed` to the caller when an inbox photo changes.
+  """
+  def subscribe, do: Phoenix.PubSub.subscribe(Flipper.PubSub, @topic)
+
+  @doc """
+  Asks Claude whether the photo is a sticky note, and saves the answer. A classified photo
+  stays as it is.
+  """
+  def classify(photo_id) do
+    case Repo.get!(Photo, photo_id) do
+      %Photo{has_note: nil} = photo -> read_note(photo)
+      %Photo{} -> :ok
+    end
+  end
+
+  def record_classification_error(photo_id, reason) when is_binary(reason) do
+    Repo.update_all(from(p in Photo, where: p.id == ^photo_id),
+      set: [classification_error: reason]
+    )
+
+    broadcast_changed()
+  end
+
+  @doc """
+  Clears a failed classification, and asks Claude again.
+  """
+  def retry_classification(photo_id) do
+    result =
+      Repo.transaction(fn ->
+        with %Photo{classification_error: error} = photo when is_binary(error) <-
+               Repo.get(Photo, photo_id),
+             {:ok, _photo} <- update_photo(photo, classification_error: nil),
+             {:ok, %Oban.Job{conflict?: false}} <-
+               Oban.insert(ClassifyPhoto.new(%{photo_id: photo_id})) do
+          :ok
+        else
+          {:ok, %Oban.Job{conflict?: true}} -> Repo.rollback(:job_already_queued)
+          {:error, reason} -> Repo.rollback(reason)
+          _ -> Repo.rollback(:nothing_to_retry)
+        end
+      end)
+
+    with {:ok, :ok} <- result, do: broadcast_changed()
   end
 
   @doc """
@@ -170,13 +226,63 @@ defmodule Flipper.Photos do
     path = Path.join(dir, Ecto.UUID.generate() <> @upload_extensions[type])
     File.cp!(upload, path)
 
-    %Photo{}
-    |> Photo.upload_changeset(%{
-      original_path: path,
-      original_content_type: type,
-      captured_at: Exif.captured_at(path)
-    })
-    |> Repo.insert!()
+    changeset =
+      Photo.upload_changeset(%Photo{}, %{
+        original_path: path,
+        original_content_type: type,
+        captured_at: Exif.captured_at(path)
+      })
+
+    {:ok, photo} =
+      Repo.transaction(fn ->
+        photo = Repo.insert!(changeset)
+        Oban.insert!(ClassifyPhoto.new(%{photo_id: photo.id}))
+        photo
+      end)
+
+    photo
+  end
+
+  defp read_note(photo) do
+    with {:ok, prompt} <- Prompts.body("sticky_note"),
+         {:ok, path, type} <- original_file(photo),
+         {:ok, answer} <- Ai.read_note(prompt, {path, type}),
+         {:ok, _photo} <- update_photo(photo, note_changes(answer)) do
+      broadcast_changed()
+    end
+  end
+
+  defp original_file(photo) do
+    case photo_file(photo, :original) do
+      {:ok, path, type} -> {:ok, path, type}
+      :error -> {:error, "original photo is missing"}
+    end
+  end
+
+  # An item photo keeps no note details.
+  defp note_changes(%{"has_note" => false}), do: note_changes(%{}, false)
+  defp note_changes(%{"has_note" => true} = answer), do: note_changes(answer, true)
+
+  defp note_changes(note, has_note) do
+    [
+      has_note: has_note,
+      note_text: present(note["note_text"]),
+      note_sku: present(note["sku"]),
+      note_price: price(note["price"]),
+      note_condition: present(note["condition"]),
+      classification_error: nil
+    ]
+  end
+
+  defp present(text) when is_binary(text) and text != "", do: text
+  defp present(_missing), do: nil
+
+  defp price(number) when is_integer(number), do: Decimal.new(number)
+  defp price(number) when is_float(number), do: Decimal.from_float(number)
+  defp price(nil), do: nil
+
+  defp broadcast_changed do
+    Phoenix.PubSub.broadcast(Flipper.PubSub, @topic, :photos_changed)
   end
 
   defp clear_and_enqueue(%Draft{id: id}) do

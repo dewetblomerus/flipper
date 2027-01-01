@@ -1,0 +1,74 @@
+defmodule FlipperWeb.PhotoLive.Index do
+  use FlipperWeb, :live_view
+
+  alias Flipper.Photos
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app flash={@flash}>
+      <.header>Photos</.header>
+
+      <.table id="photos" rows={@streams.photos}>
+        <:col :let={{_id, photo}} label="Photo">
+          <img src={~p"/photos/#{photo}"} alt="" loading="lazy" class="w-24 rounded" />
+        </:col>
+        <:col :let={{_id, photo}} label="Read as">
+          <.classification photo={photo} />
+        </:col>
+      </.table>
+    </Layouts.app>
+    """
+  end
+
+  defp classification(%{photo: %{classification_error: error}} = assigns) when is_binary(error) do
+    ~H"""
+    <p class="text-error">{@photo.classification_error}</p>
+    <.button id={"retry-#{@photo.id}"} phx-click="retry" phx-value-id={@photo.id}>Retry</.button>
+    """
+  end
+
+  defp classification(%{photo: %{has_note: nil}} = assigns), do: ~H"Reading"
+  defp classification(%{photo: %{has_note: false}} = assigns), do: ~H"Item"
+
+  defp classification(assigns) do
+    ~H"""
+    <p class="font-semibold">Note</p>
+    <p class="whitespace-pre-line">{@photo.note_text}</p>
+    <dl>
+      <div :for={{label, value} <- details(@photo)}>
+        <dt class="inline">{label}:</dt>
+        <dd class="inline">{value}</dd>
+      </div>
+    </dl>
+    """
+  end
+
+  defp details(photo) do
+    [
+      {"SKU", photo.note_sku},
+      {"Price", photo.note_price && Decimal.to_string(photo.note_price, :normal)},
+      {"Condition", photo.note_condition}
+    ]
+    |> Enum.filter(fn {_label, value} -> value end)
+  end
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Photos.subscribe()
+
+    {:ok, socket |> assign(:page_title, "Photos") |> stream(:photos, Photos.inbox())}
+  end
+
+  @impl true
+  def handle_event("retry", %{"id" => id}, socket) do
+    # A refused retry means the page is behind, and the reload below shows why.
+    Photos.retry_classification(String.to_integer(id))
+    {:noreply, reload(socket)}
+  end
+
+  @impl true
+  def handle_info(:photos_changed, socket), do: {:noreply, reload(socket)}
+
+  defp reload(socket), do: stream(socket, :photos, Photos.inbox(), reset: true)
+end
