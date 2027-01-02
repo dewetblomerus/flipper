@@ -197,7 +197,7 @@ defmodule Flipper.Listings do
         {market, %{type: "string", enum: Enum.map(categories, &elem(&1, 1))}}
       end
 
-    with {:ok, answer} <- Ai.answer(@pick_rules, facts, photo, properties) do
+    with {:ok, answer} <- Ai.choose(@pick_rules, facts, photo, properties) do
       picks =
         Map.new(found, fn {market, categories} ->
           {market, Enum.find(categories, &(elem(&1, 1) == answer[market]))}

@@ -31,7 +31,7 @@ Sends are serial, with a second between calls. Nothing is retried on its own. Se
 
 Once a draft is described, one job picks its details. It runs in the sends' queue, so calls stay serial.
 
-1. `search_categories` for the eBay and Poshmark paths Claude guessed. Claude picks from the matches.
+1. `search_categories` for the eBay and Poshmark paths Claude guessed. Claude Haiku picks from the matches.
 2. `get_category_attributes` for both picks.
 3. `load_dynamic_attributes`, which returns the account's shipping, return, and payment policies.
 4. For each required size, and each list too long to come with its category, `search_attribute_members` returns the members, in the US scale where there is one.

@@ -20,6 +20,7 @@ A failed send returns a draft to `titled`.
 - [Stack](docs/stack.md)
 - [Design notes](docs/design.md)
 - [Drafts](docs/drafts.md)
+- [LLM calls](docs/llm.md)
 - [Logs](docs/logs.md), for debugging the Pi over HTTP
 - [Entity relationship diagram](docs/erd.md)
 - [Nifty](docs/nifty.md)

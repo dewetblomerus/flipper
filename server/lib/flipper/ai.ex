@@ -9,7 +9,7 @@ defmodule Flipper.Ai do
 
   @url "https://api.anthropic.com/v1/messages"
   @model "claude-sonnet-5-6"
-  @note_model "claude-haiku-5-5"
+  @small_model "claude-haiku-5-5"
   # The API takes 10 MB of base64, which is 7.5 MB of file, and 8000px a side.
   @max_bytes 7_500_000
   @max_side 8000
@@ -63,6 +63,12 @@ defmodule Flipper.Ai do
     do: ask(prompt, facts, photos, ordered_object(properties), "low")
 
   @doc """
+  Like `answer/4`, for an easy choice, which the small model makes.
+  """
+  def choose(prompt, facts, photo, properties),
+    do: ask(prompt, facts, photo, ordered_object(properties), "low", @small_model)
+
+  @doc """
   Writes the sentences that personalize a description. Returns `{:ok, text}` or
   `{:error, message}`.
   """
@@ -96,7 +102,7 @@ defmodule Flipper.Ai do
         condition: nullable("string")
       )
 
-    case ask(prompt, [], photo, schema, "low", @note_model) do
+    case ask(prompt, [], photo, schema, "low", @small_model) do
       {:ok, %{"has_note" => has_note} = answer} when is_boolean(has_note) -> {:ok, answer}
       {:ok, _answer} -> {:error, "Claude didn't say whether the photo is a note"}
       {:error, reason} -> {:error, reason}

@@ -37,6 +37,8 @@ defmodule Flipper.ListingsTest do
     assert :ok = fill(draft)
 
     assert_received {:system, "Choose the eBay" <> _}
+    assert_received {:model, "claude-haiku-5-5"}
+    assert_received {:model, "claude-sonnet-5-6"}
     assert_received {:system, system}
     assert system =~ "The shipping policy is USPS Ground $6.99."
 
@@ -146,7 +148,9 @@ defmodule Flipper.ListingsTest do
 
     Req.Test.stub(Flipper.Ai, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
-      send(test, {:system, Jason.decode!(body)["system"]})
+      %{"system" => system, "model" => model} = Jason.decode!(body)
+      send(test, {:system, system})
+      send(test, {:model, model})
       meanwhile.()
 
       answer = %{
