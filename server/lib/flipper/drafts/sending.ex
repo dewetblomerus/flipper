@@ -30,17 +30,24 @@ defmodule Flipper.Drafts.Sending do
   @lost "Sending stopped before it finished"
 
   @doc """
-  A person's edit, within Nifty's limits.
+  A person's edit, which leaves every field filled, within Nifty's limits.
   """
   def change(%Draft{} = draft, attrs \\ %{}) do
     draft
     |> cast(attrs, @fields)
+    |> validate_required(@fields)
     |> validate_length(:title, max: 80)
     |> validate_length(:description, max: 1500)
     |> validate_length(:sku, max: 50)
     |> validate_number(:price, greater_than: 0, less_than: 1_000_000)
     |> validate_inclusion(:condition, Condition.values())
   end
+
+  @doc """
+  The fields a person has yet to fill in, in form order.
+  """
+  def blank_fields(%Draft{} = draft),
+    do: Enum.filter(@fields, &(Map.fetch!(draft, &1) in [nil, ""]))
 
   @doc """
   Saves a person's edit, until the draft is sent.

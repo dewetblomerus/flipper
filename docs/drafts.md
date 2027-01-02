@@ -38,7 +38,7 @@ The describe job's category guesses start [one job](nifty.md#listing-details) th
 
 `/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description and listing details are done, or have failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
-`/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
+`/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition, and saves only with all five filled. It opens with the blank ones marked and the first focused. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
 
 Send to Nifty needs a title, description, SKU, price, condition, eBay and Poshmark categories, shipping policy, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
 
