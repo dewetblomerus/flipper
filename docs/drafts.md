@@ -18,25 +18,29 @@ The draft takes the note's SKU and price, and its condition where the words name
 
 One job sends up to 24 item photos, each at most 1568 px on a side, with the note's text and condition and the `title` prompt to Claude. The title is at most 80 characters, and the draft moves to `titled`. `/drafts/:id` shows the title, the note, and the item photos, or Writing title, or the error with Retry.
 
-The title, choice, and personalization calls get the note quoted, as written by the human listing expert, and their system prompts say to trust it over the photos, follow its directions, and never write the SKU, price, or bin numbers.
+The title, describe, and personalization calls get the note quoted, as written by the human listing expert, and their system prompts say to trust it over the photos, follow its directions, and never write the SKU, price, or bin numbers.
 
 ## Descriptions
 
-A titled draft has one choice job. It sends the `classification` prompt, the title, the note, the first item photo, and the canned description titles to Claude. The answer's schema allows only those titles. New! is the fallback. `/drafts/:id` shows the chosen description with a select to change it. It shows Choosing description until a description is chosen, or the error with Retry. Claude's choice never replaces a person's.
+A titled draft has one describe job, a single call that chooses the canned description, personalizes it, and guesses the eBay and Poshmark category paths. Its system prompt has the `classification` prompt under Choosing the Description, the `personalization` prompt under Overall Goal & Directions, then Categories and fixed System Rules (plain text, no HTML, markdown, or emoji). It sends the title, the note, the first item photo, and each canned description's title, body, and `personalize_prompt`. The answer's schema allows only those titles. New! is the fallback. `/drafts/:id` shows the chosen description with a select to change it. It shows Choosing description until a description is chosen, or the error with Retry. Claude's choice never replaces a person's.
 
-Each chosen description, Claude's or a person's, starts one personalization job. Its system prompt has up to three sections, each under a heading: Overall Goal & Directions (the `personalization` prompt), Product Category Information (the chosen description's `personalize_prompt`, left out when empty), and System Rules (fixed: plain text, no HTML, markdown, or emoji). It sends the title, the note, the canned body, and the first item photo. Claude writes one or two sentences about the item, and they follow the canned body in `drafts.description`. A changed canned description clears it until the new sentences arrive. The description holds at most 1,500 characters, Nifty's limit. A longer one fails personalization, which shows the error with Retry.
+A person's pick starts one personalization job. Its system prompt has up to three sections, each under a heading: Overall Goal & Directions (the `personalization` prompt), Product Category Information (the chosen description's `personalize_prompt`, left out when empty), and System Rules. It sends the title, the note, the canned body, and the first item photo. Claude writes one or two sentences about the item, and they follow the canned body in `drafts.description`. A changed canned description clears it until the new sentences arrive. The description holds at most 1,500 characters, Nifty's limit. A longer one fails personalization, which shows the error with Retry.
 
 `/descriptions` edits the canned descriptions.
+
+## Listing details
+
+The describe job's category guesses start [one job](nifty.md#listing-details) that picks the categories, shipping policy, and required fields.
 
 ## Review and send
 
 `/drafts` lists each unsent draft with its first photo, furthest state first, then oldest. Its Show drafts sent to Nifty switch, off by default and kept in the URL as `?sent=true`, adds sent drafts after them, latest sent first. The list updates as drafts change. `/drafts/:id` opens one.
 
-`/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description is written, or has failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
+`/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description and listing details are done, or have failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
 `/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
 
-Send to Nifty needs a title, description, SKU, price, condition, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
+Send to Nifty needs a title, description, SKU, price, condition, eBay and Poshmark categories, shipping policy, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
 
 A daily job deletes the photo folder of each draft sent more than 7 days ago, going by `nifty_sent_at`. The draft and its photo rows stay. Its pages show the note's text and say the photos are deleted. An unsent draft keeps its photos.
 

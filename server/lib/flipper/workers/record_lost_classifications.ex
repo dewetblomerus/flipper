@@ -9,6 +9,7 @@ defmodule Flipper.Workers.RecordLostClassifications do
 
   alias Flipper.Drafts.Sending
   alias Flipper.Drafts.Titles
+  alias Flipper.Listings
   alias Flipper.Photos
 
   @impl true
@@ -18,6 +19,7 @@ defmodule Flipper.Workers.RecordLostClassifications do
   def perform(_job) do
     Photos.record_lost_classifications()
     Titles.record_lost()
+    Listings.record_lost()
     Sending.record_lost()
   end
 end

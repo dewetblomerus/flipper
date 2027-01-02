@@ -14,17 +14,29 @@ A daily job makes one read call, which finds a dead sign-in. Nifty refuses a sig
 
 ## Sending a draft
 
-Send to Nifty makes one item with eBay and Poshmark drafts:
+Send to Nifty makes one item with eBay and Poshmark drafts and their [details](#listing-details):
 
 1. `create_draft_item` with the title, description, condition, price, and SKU. The item id is saved as soon as Nifty answers.
 2. `get_photo_upload_url` and a `PUT` for each item photo, never the note. HEIC is converted to JPEG.
 3. A read that confirms every listing is a draft.
-4. `edit_item`, then `apply_item_edits_action` unless it would republish.
-5. A read that confirms the photos.
+4. `edit_item` with the photos, categories, policies, and fixed fields, then `apply_item_edits_action` unless it would republish.
+5. A second edit with the fields Claude filled. If Nifty refuses it, the draft is still sent, and its page says why.
+6. A read that confirms the photos.
 
-Category, shipping, policies, and Poshmark's size and original price are filled in Nifty, where a person publishes.
+A person publishes in Nifty. They also pick the item's top Category there, which the MCP server can't set. `/drafts/:id` shows the eBay category to pick.
 
 Sends are serial, with a second between calls. Nothing is retried on its own. Sending again reuses the saved item, and stages the draft's current fields. A create with no answer may have made the item, so the page asks a person to check Nifty before sending again.
+
+## Listing details
+
+Once a draft is described, one job picks its details. It runs in the sends' queue, so calls stay serial.
+
+1. `search_categories` for the eBay and Poshmark paths Claude guessed. Claude picks from the matches.
+2. `get_category_attributes` for both picks.
+3. `load_dynamic_attributes`, which returns the account's shipping, return, and payment policies.
+4. Claude picks the shipping policy, USPS Ground $6.99 unless another is certain, and fills each required field, including Poshmark's original price. Size fields stay blank.
+
+Best offers and irregular package are No, payment is eBay Payments, and returns are 30 days, paid by the buyer. A person can change the categories and shipping policy on `/drafts/:id`. A new category fills its fields again. A failure waits for Retry.
 
 ## Command line
 
@@ -50,7 +62,3 @@ mix nifty call search_categories args.json
 - `photos` in `edit_item` is the whole list, in display order.
 - Category and policies are set on each marketplace listing. Poshmark also needs an original price.
 - `set_ready_to_list_action` succeeds only when every draft could publish. It publishes nothing.
-
-# To-do
-
-- Suggest each listing's category and fill its required attributes.

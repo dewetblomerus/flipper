@@ -8,6 +8,7 @@ defmodule FlipperWeb.PhoneFlowTest do
   alias Flipper.Descriptions
   alias Flipper.Drafts.Draft
   alias Flipper.Nifty.Store
+  alias Flipper.NiftyStub
   alias Flipper.Photos
   alias Flipper.Repo
   alias Flipper.Workers
@@ -16,17 +17,13 @@ defmodule FlipperWeb.PhoneFlowTest do
     File.rm_rf!(Store.dir())
     on_exit(fn -> File.rm_rf!(Store.dir()) end)
 
-    Store.write_session(%{
-      "access_token" => "token",
-      "expires_at" => System.os_time(:second) + 3600,
-      "signed_in_at" => System.os_time(:second)
-    })
+    NiftyStub.sign_in()
   end
 
   test "a phone draft goes from upload to sent", %{conn: conn} do
-    {:ok, canned} = Descriptions.create_canned(%{title: "Towels", body: "Soft."})
+    {:ok, _canned} = Descriptions.create_canned(%{title: "Towels", body: "Soft."})
     stub_claude()
-    stub_nifty()
+    NiftyStub.stub()
 
     photos =
       for {name, data} <- [{"1.jpg", "item"}, {"2.jpg", "note"}] do
@@ -46,9 +43,8 @@ defmodule FlipperWeb.PhoneFlowTest do
 
     args = %{draft_id: draft.id}
     :ok = perform_job(Workers.WriteTitle, args)
-    :ok = perform_job(Workers.ChooseDescription, args)
-    args = Map.put(args, :canned_description_id, canned.id)
-    :ok = perform_job(Workers.PersonalizeDescription, args)
+    :ok = perform_job(Workers.DescribeDraft, args)
+    :ok = perform_job(Workers.FillListing, args)
 
     {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
     view |> element("#send-to-nifty") |> render_click()
@@ -71,7 +67,14 @@ defmodule FlipperWeb.PhoneFlowTest do
         price: 5,
         condition: "good",
         title: "Towels",
-        personalization: "Blue."
+        personalization: "Blue.",
+        ebay_category: "Home > Towels",
+        poshmark_category: "Home > Bath",
+        ebay: "Home > Lamps > Work Lights",
+        poshmark: "Home > Decor > Lanterns",
+        "ebay.Shipping_policy": "Ground $8.99",
+        "ebay.Type": "Flashlight",
+        "poshmark.Original_price": 40
       }
 
       Req.Test.json(conn, %{
@@ -79,48 +82,5 @@ defmodule FlipperWeb.PhoneFlowTest do
         "content" => [%{"type" => "text", "text" => Jason.encode!(answer)}]
       })
     end)
-  end
-
-  defp stub_nifty do
-    item = %{item: %{listings: [%{status: "DRAFTED"}], imageIds: ["img_1"]}}
-    upload = %{uploadId: "upl_1", uploadUrl: "https://upload.test/1", contentType: "image/jpeg"}
-
-    results = %{
-      "create_draft_item" => %{itemId: "item_1"},
-      "get_inventory_item" => put_in(item.item.imageIds, []),
-      "get_photo_upload_url" => upload,
-      "edit_item" => %{errors: [], marketplacesToRepublish: []},
-      "apply_item_edits_action" => %{status: "EXECUTED"}
-    }
-
-    {:ok, applied} = Agent.start_link(fn -> false end)
-
-    Req.Test.stub(Flipper.Nifty, fn conn ->
-      {:ok, body, conn} = Plug.Conn.read_body(conn)
-
-      case conn.method do
-        "PUT" -> Plug.Conn.send_resp(conn, 200, "")
-        _mcp -> mcp(conn, Jason.decode!(body), results, {item, applied})
-      end
-    end)
-  end
-
-  defp mcp(conn, %{"method" => "tools/call", "id" => id, "params" => params}, results, applied) do
-    result = %{structuredContent: result(params["name"], results, applied)}
-    Req.Test.json(conn, %{jsonrpc: "2.0", id: id, result: result})
-  end
-
-  defp mcp(conn, %{"id" => id}, _results, _applied),
-    do: Req.Test.json(conn, %{jsonrpc: "2.0", id: id, result: %{}})
-
-  defp mcp(conn, _notification, _results, _applied), do: Plug.Conn.send_resp(conn, 202, "")
-
-  # The item shows its photos once the edits are applied.
-  defp result("get_inventory_item" = name, results, {item, applied}),
-    do: if(Agent.get(applied, & &1), do: item, else: results[name])
-
-  defp result(name, results, {_item, applied}) do
-    if name == "apply_item_edits_action", do: Agent.update(applied, fn _ -> true end)
-    results[name]
   end
 end

@@ -11,11 +11,12 @@ defmodule Flipper.Descriptions do
   alias Flipper.Descriptions.Facts
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Listings
   alias Flipper.Photos
   alias Flipper.Prompts
   alias Flipper.Repo
   alias Flipper.Seeds
-  alias Flipper.Workers.ChooseDescription
+  alias Flipper.Workers.DescribeDraft
   alias Flipper.Workers.PersonalizeDescription
 
   # Nifty's limit on a description's length.
@@ -23,6 +24,16 @@ defmodule Flipper.Descriptions do
 
   # Ends every personalization prompt, so no prompt has to carry it.
   @personalize_rules "Write in plain text, with no HTML, markdown, or emoji."
+
+  @own_heading "Product Category Information, use only what can apply to this specific product"
+
+  @category_rules "Give the eBay and Poshmark category paths that fit the item best, from " <>
+                    "the top of each tree to the most specific category, such as " <>
+                    "Women > Clothing > Dresses > Maxi Dresses."
+
+  @answer_rules "Answer `title` with the chosen description's title, and " <>
+                  "`personalization` with the sentences to follow its body, using its " <>
+                  "Product Category Information."
 
   def list_canned, do: Repo.all(from c in CannedDescription, order_by: c.title)
 
@@ -63,26 +74,29 @@ defmodule Flipper.Descriptions do
   def compose(%Draft{canned_description: %CannedDescription{body: body}}), do: body
 
   @doc """
-  Queues Claude's choice for the draft.
+  Queues Claude's description of the draft.
   """
-  def enqueue(%Draft{id: id}), do: Oban.insert(ChooseDescription.new(%{draft_id: id}))
+  def enqueue(%Draft{id: id}), do: Oban.insert(DescribeDraft.new(%{draft_id: id}))
 
   @doc """
-  Asks Claude to choose the draft's canned description. A person's pick stays.
+  Asks Claude, in one call, to choose the draft's canned description, personalize it, and
+  guess its categories. A person's pick stays.
   """
-  def choose(draft_id) do
+  def describe(draft_id) do
     draft = Repo.get!(Draft, draft_id)
 
-    if chosen?(draft) do
+    if chosen?(draft) and guessed?(draft) do
       :ok
     else
-      with {:ok, prompt} <- Prompts.body("classification"),
+      with {:ok, choosing} <- Prompts.body("classification"),
+           {:ok, personalizing} <- Prompts.body("personalization"),
            {:ok, path, type} <- first_photo(draft_id),
            {:ok, canned} <- canned_by_title(),
            facts = Facts.draft(draft),
-           prompt = with_note_rule(prompt, facts),
-           {:ok, title} <- Ai.choose(prompt, facts, {path, type}, Map.keys(canned)) do
-        save_choice(draft_id, canned[title])
+           system = describe_prompt(choosing, personalizing, facts),
+           facts = facts ++ [{"Canned descriptions", menu(canned)}],
+           {:ok, answer} <- Ai.describe(system, facts, {path, type}, Map.keys(canned)) do
+        save_answer(draft_id, canned[answer["title"]], answer)
       end
     end
   end
@@ -189,7 +203,7 @@ defmodule Flipper.Descriptions do
   end
 
   defp retry_step(%Draft{description_error: error} = draft) when is_binary(error) do
-    {:ok, [description_error: nil], ChooseDescription.new(%{draft_id: draft.id})}
+    {:ok, [description_error: nil], DescribeDraft.new(%{draft_id: draft.id})}
   end
 
   defp retry_step(%Draft{personalization_error: error, canned_description_id: canned_id} = draft)
@@ -199,21 +213,44 @@ defmodule Flipper.Descriptions do
 
   defp retry_step(_draft), do: :nothing_to_retry
 
-  defp save_choice(draft_id, %CannedDescription{id: canned_id}) do
+  defp save_answer(draft_id, canned, answer) do
     {:ok, saved?} =
       Repo.transaction(fn ->
-        draft = lock(draft_id)
+        case lock(draft_id) do
+          %Draft{state: "titled"} = draft ->
+            guesses = [
+              ebay_category_guess: answer["ebay_category"],
+              poshmark_category_guess: answer["poshmark_category"]
+            ]
 
-        if draft.state == "titled" and not chosen?(draft) do
-          {:ok, _draft} = set_canned(draft, canned_id)
-          true
-        else
-          false
+            {:ok, _draft} = change_draft(draft, guesses ++ choice(draft, canned, answer))
+            {:ok, _job} = Listings.enqueue(draft.id)
+            true
+
+          _draft ->
+            false
         end
       end)
 
     if saved?, do: Drafts.broadcast_changed(draft_id)
     :ok
+  end
+
+  defp choice(draft, canned, %{"personalization" => text}) do
+    if chosen?(draft) do
+      []
+    else
+      described = %{draft | personalization: text, canned_description: canned}
+      changes = Keyword.put(cleared(), :canned_description_id, canned.id)
+
+      case fits(described) do
+        :ok ->
+          Keyword.merge(changes, personalization: text, description: compose(described))
+
+        {:error, reason} ->
+          Keyword.put(changes, :personalization_error, reason)
+      end
+    end
   end
 
   # A new description needs its own personalization.
@@ -261,18 +298,42 @@ defmodule Flipper.Descriptions do
   end
 
   defp personalize_prompt(prompt, %CannedDescription{personalize_prompt: own}, facts) do
-    [
+    sections([
       {"Overall Goal & Directions", prompt},
-      {"Product Category Information, use only what can apply to this specific product", own},
+      {@own_heading, own},
       {"System Rules", with_note_rule(@personalize_rules, facts)}
-    ]
-    |> Enum.reject(fn {_heading, body} -> body in [nil, ""] end)
-    |> Enum.map_join("\n\n", fn {heading, body} -> "# #{heading}\n#{body}" end)
+    ])
   end
 
   defp with_note_rule(prompt, facts) do
     [prompt, Facts.note_rule(facts)] |> Enum.reject(&is_nil/1) |> Enum.join("\n\n")
   end
+
+  defp describe_prompt(choosing, personalizing, facts) do
+    sections([
+      {"Choosing the Description", choosing},
+      {"Overall Goal & Directions", personalizing},
+      {"Categories", @category_rules},
+      {"System Rules", with_note_rule(@answer_rules <> " " <> @personalize_rules, facts)}
+    ])
+  end
+
+  defp menu(canned) do
+    canned
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map_join(fn {title, %CannedDescription{body: body, personalize_prompt: own}} ->
+      extra = if own in [nil, ""], do: "", else: "\n\n### #{@own_heading}\n#{own}"
+      "\n\n## #{title}\n#{body}#{extra}"
+    end)
+  end
+
+  defp sections(sections) do
+    sections
+    |> Enum.reject(fn {_heading, body} -> body in [nil, ""] end)
+    |> Enum.map_join("\n\n", fn {heading, body} -> "# #{heading}\n#{body}" end)
+  end
+
+  defp guessed?(%Draft{ebay_category_guess: guess}), do: not is_nil(guess)
 
   defp chosen?(%Draft{canned_description_id: id}), do: not is_nil(id)
 

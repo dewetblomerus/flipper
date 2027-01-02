@@ -31,6 +31,17 @@ erDiagram
         string description_error
         string personalization
         string personalization_error
+        string ebay_category_guess
+        string poshmark_category_guess
+        string ebay_category_id
+        string ebay_category
+        string poshmark_category_id
+        string poshmark_category
+        string shipping_policy_id
+        string shipping_policy
+        map listing_choices
+        map listing_attributes
+        string listing_error
         datetime inserted_at
         datetime updated_at
     }
@@ -82,5 +93,7 @@ erDiagram
 - `drafts.canned_description_id` holds Claude's choice or a person's change. Deleting the canned description sets it to null.
 - `drafts.personalization` is Claude's sentences for the chosen description. A new description clears it.
 - `drafts.description` is the canned body and the personalization, or a person's edit.
-- `drafts.description_error` is the last failed choice. Retry clears it.
+- `drafts.ebay_category_guess` and `poshmark_category_guess` are the category paths Claude expects.
+- The category and shipping policy ids are Nifty's, beside their names. `listing_choices` holds what their dropdowns offer. `listing_attributes` holds the `edit_item` entries, and is null until filled. `listing_error` is the last failed pick, or what Nifty refused on a send.
+- `drafts.description_error` is the last failed describe. Retry clears it.
 - `drafts.personalization_error` is the last failed personalization. Retry clears it.
