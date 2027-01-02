@@ -20,13 +20,13 @@ defmodule Flipper.Drafts do
   def subscribe, do: Phoenix.PubSub.subscribe(Flipper.PubSub, "drafts")
 
   @doc """
-  Lists unsent drafts, furthest along first, then oldest first. Sent drafts follow, latest
-  sent first.
+  Lists unsent drafts, furthest along first, then oldest first. With `sent: true`, sent
+  drafts follow, latest sent first.
   """
-  def list_drafts do
+  def list_drafts(opts \\ []) do
     photos = from p in Photo, order_by: p.position
 
-    Repo.all(
+    query =
       from d in Draft,
         order_by: [
           asc: d.state == "sent",
@@ -35,7 +35,9 @@ defmodule Flipper.Drafts do
           asc: d.id
         ],
         preload: [photos: ^photos]
-    )
+
+    query = if opts[:sent], do: query, else: where(query, [d], d.state != "sent")
+    Repo.all(query)
   end
 
   def get_draft!(id), do: Draft |> Repo.get!(id) |> preload_page()

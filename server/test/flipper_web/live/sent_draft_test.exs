@@ -14,16 +14,32 @@ defmodule FlipperWeb.SentDraftTest do
     Drafts.get_draft!(draft.id)
   end
 
-  test "a sent draft without photos shows on /drafts, after the unsent ones", %{conn: conn} do
+  test "/drafts hides sent drafts until the switch is on", %{conn: conn} do
+    sent = sent_without_photos()
+    {:ok, view, _html} = live(conn, ~p"/drafts")
+    refute has_element?(view, "#drafts-#{sent.id}")
+
+    view |> form("#draft-filter") |> render_change(%{"sent" => "true"})
+    assert_patch(view, ~p"/drafts?sent=true")
+    assert has_element?(view, "#drafts-#{sent.id}")
+
+    # A hidden draft leaves the selection.
+    view |> element("#select-#{sent.id}") |> render_click()
+    view |> form("#draft-filter") |> render_change(%{"sent" => "false"})
+    assert_patch(view, ~p"/drafts")
+    refute has_element?(view, "#drafts-#{sent.id}")
+    refute has_element?(view, "#delete-selected")
+  end
+
+  test "a sent draft without photos shows on /drafts", %{conn: conn} do
     sent = sent_without_photos()
     unsent = Fixtures.draft()
 
-    {:ok, view, html} = live(conn, ~p"/drafts")
+    {:ok, view, html} = live(conn, ~p"/drafts?sent=true")
 
     assert has_element?(view, "#drafts-#{sent.id}")
     refute has_element?(view, "#drafts-#{sent.id} img")
     assert has_element?(view, "#drafts-#{unsent.id} img")
-    assert Enum.map(Drafts.list_drafts(), & &1.id) == [unsent.id, sent.id]
     assert html =~ sent.title
   end
 

@@ -30,7 +30,7 @@ Each chosen description, Claude's or a person's, starts one personalization job.
 
 ## Review and send
 
-`/drafts` lists each unsent draft with its first photo, furthest state first, then oldest. Sent drafts follow, latest sent first. The list updates as drafts change. `/drafts/:id` opens one.
+`/drafts` lists each unsent draft with its first photo, furthest state first, then oldest. Its Show drafts sent to Nifty switch, off by default and kept in the URL as `?sent=true`, adds sent drafts after them, latest sent first. The list updates as drafts change. `/drafts/:id` opens one.
 
 `/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description is written, or has failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
