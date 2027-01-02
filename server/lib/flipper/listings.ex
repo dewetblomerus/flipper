@@ -25,10 +25,10 @@ defmodule Flipper.Listings do
 
   @pick_rules "Choose the eBay and the Poshmark category that fit the item best."
 
-  @fill_rules "Fill in the listing fields for this item. Choose the shipping policy that " <>
-                "suits its likely size and weight, using Media Mail only for books, music, " <>
-                "and video. An original price is the likely retail price when new, in whole " <>
-                "dollars."
+  @fill_rules "Fill in the listing fields for this item. The shipping policy is " <>
+                "USPS Ground $6.99. Choose another only when the note or photos make it " <>
+                "certain that it applies, never on a guess about size or weight. An " <>
+                "original price is the likely retail price when new, in whole dollars."
 
   @doc """
   Queues the draft's listing details.

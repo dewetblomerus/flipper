@@ -36,6 +36,10 @@ defmodule Flipper.ListingsTest do
 
     assert :ok = fill(draft)
 
+    assert_received {:system, "Choose the eBay" <> _}
+    assert_received {:system, system}
+    assert system =~ "The shipping policy is USPS Ground $6.99."
+
     filled = Repo.reload!(draft)
     assert filled.ebay_category == "Home > Lamps > Work Lights"
     assert filled.poshmark_category == "Home > Decor > Lanterns"
@@ -108,7 +112,11 @@ defmodule Flipper.ListingsTest do
 
   # The first question set picks categories, the second fills the fields.
   defp stub_claude(meanwhile \\ fn -> :ok end) do
+    test = self()
+
     Req.Test.stub(Flipper.Ai, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(test, {:system, Jason.decode!(body)["system"]})
       meanwhile.()
 
       answer = %{
