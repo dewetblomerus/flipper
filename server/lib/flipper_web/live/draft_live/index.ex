@@ -2,6 +2,7 @@ defmodule FlipperWeb.DraftLive.Index do
   use FlipperWeb, :live_view
 
   alias Flipper.Drafts
+  alias Flipper.Photos
 
   @impl true
   def render(assigns) do
@@ -10,6 +11,16 @@ defmodule FlipperWeb.DraftLive.Index do
       <.header>
         Listing Drafts
       </.header>
+
+      <.form for={@filter} id="draft-filter" phx-change="filter">
+        <.input
+          field={@filter[:sent]}
+          type="checkbox"
+          class="toggle toggle-sm mr-2"
+          role="switch"
+          label="Show drafts sent to Nifty"
+        />
+      </.form>
 
       <.button
         :if={MapSet.size(@selected) > 0}
@@ -61,13 +72,30 @@ defmodule FlipperWeb.DraftLive.Index do
   def mount(_params, _session, socket) do
     if connected?(socket), do: Drafts.subscribe()
 
-    {:ok,
+    {:ok, assign(socket, page_title: "Listing Drafts", selected: MapSet.new())}
+  end
+
+  # The switch lives in the URL, so a refresh or Back keeps it.
+  @impl true
+  def handle_params(params, _uri, socket) do
+    show_sent? = params["sent"] == "true"
+
+    {:noreply,
      socket
-     |> assign(page_title: "Listing Drafts", selected: MapSet.new())
+     |> assign(:show_sent?, show_sent?)
+     |> assign(:filter, to_form(%{"sent" => show_sent?}))
      |> load()}
   end
 
   @impl true
+  def handle_event("filter", %{"sent" => "true"}, socket) do
+    {:noreply, push_patch(socket, to: ~p"/drafts?sent=true")}
+  end
+
+  def handle_event("filter", _params, socket) do
+    {:noreply, push_patch(socket, to: ~p"/drafts")}
+  end
+
   def handle_event("toggle", %{"id" => id}, socket) do
     id = String.to_integer(id)
     selected = socket.assigns.selected
@@ -90,7 +118,7 @@ defmodule FlipperWeb.DraftLive.Index do
   # The selection is assigned first, since streamed rows render with it. A draft that is
   # deleted or can't be deleted leaves the selection.
   defp load(socket) do
-    drafts = Drafts.list_drafts()
+    drafts = Drafts.list_drafts(sent: socket.assigns.show_sent?)
     deletable = for draft <- drafts, Drafts.deletable?(draft), into: MapSet.new(), do: draft.id
 
     socket
@@ -101,6 +129,6 @@ defmodule FlipperWeb.DraftLive.Index do
   defp count(1), do: "1 draft"
   defp count(number), do: "#{number} drafts"
 
-  defp first_photo(%{photos: [photo | _]}), do: photo
+  defp first_photo(%{photos: [photo | _]}), do: if(Photos.stored?(photo), do: photo)
   defp first_photo(_draft), do: nil
 end

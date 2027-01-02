@@ -62,7 +62,3 @@ mix nifty call search_categories args.json
 - `photos` in `edit_item` is the whole list, in display order.
 - Category and policies are set on each marketplace listing. Poshmark also needs an original price.
 - `set_ready_to_list_action` succeeds only when every draft could publish. It publishes nothing.
-
-# To-do
-
-- Delete a sent draft's photo folder 7 days after `nifty_sent_at`.

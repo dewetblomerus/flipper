@@ -50,7 +50,14 @@ defmodule FlipperWeb.PhotoLive.Index do
         </:col>
         <:col :let={{_id, photo}} label="Photo">
           <.link navigate={~p"/photos/#{photo}"}>
-            <img src={~p"/photos/#{photo}/original"} alt="Photo" loading="lazy" class="w-24 rounded" />
+            <img
+              :if={Photos.stored?(photo)}
+              src={~p"/photos/#{photo}/original"}
+              alt="Photo"
+              loading="lazy"
+              class="w-24 rounded"
+            />
+            <span :if={not Photos.stored?(photo)}>Deleted</span>
           </.link>
         </:col>
         <:col :let={{_id, photo}} label="Read as">

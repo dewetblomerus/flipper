@@ -1,6 +1,7 @@
 defmodule Flipper.Drafts do
   @moduledoc """
-  Lists drafts, moves them through their states, and deletes them on request.
+  Lists drafts, moves them through their states, deletes them on request, and deletes sent
+  drafts' old photos.
   """
 
   import Ecto.Query
@@ -10,26 +11,33 @@ defmodule Flipper.Drafts do
   alias Flipper.Photos.Photo
   alias Flipper.Repo
 
+  # How long a sent draft keeps its photos.
+  @photo_days 7
+
   @doc """
   Subscribes to every draft's messages.
   """
   def subscribe, do: Phoenix.PubSub.subscribe(Flipper.PubSub, "drafts")
 
   @doc """
-  Lists unsent drafts: furthest along first, then oldest first.
+  Lists unsent drafts, furthest along first, then oldest first. With `sent: true`, sent
+  drafts follow, latest sent first.
   """
-  def list_drafts do
+  def list_drafts(opts \\ []) do
     photos = from p in Photo, order_by: p.position
 
-    Repo.all(
+    query =
       from d in Draft,
-        where: d.state != "sent",
         order_by: [
+          asc: d.state == "sent",
+          desc_nulls_last: d.nifty_sent_at,
           desc: fragment("array_position(?::text[], ?::text)", ^Draft.states(), d.state),
           asc: d.id
         ],
         preload: [photos: ^photos]
-    )
+
+    query = if opts[:sent], do: query, else: where(query, [d], d.state != "sent")
+    Repo.all(query)
   end
 
   def get_draft!(id), do: Draft |> Repo.get!(id) |> preload_page()
@@ -56,6 +64,19 @@ defmodule Flipper.Drafts do
     end
 
     length(drafts)
+  end
+
+  @doc """
+  Deletes the photo folder of each draft sent more than #{@photo_days} days ago. The draft
+  and its rows stay. Returns `:ok` or the first `{:error, reason}`.
+  """
+  def delete_sent_photos do
+    cutoff = DateTime.add(DateTime.utc_now(), -@photo_days, :day)
+
+    from(d in Draft, where: d.state == "sent" and d.nifty_sent_at < ^cutoff)
+    |> Repo.all()
+    |> Enum.map(&delete_folder/1)
+    |> Enum.find(:ok, &match?({:error, _}, &1))
   end
 
   def transition(%Draft{state: "grouped"} = draft, :titled) do
@@ -109,6 +130,14 @@ defmodule Flipper.Drafts do
   defp preload_page(draft) do
     photos = from p in Photo, order_by: p.position
     Repo.preload(draft, [:canned_description, photos: photos])
+  end
+
+  defp delete_folder(draft) do
+    case File.rm_rf(Photos.path(Photos.draft_path(draft))) do
+      {:ok, []} -> :ok
+      {:ok, _deleted} -> broadcast_changed(draft.id)
+      {:error, reason, file} -> {:error, "#{file}: #{:file.format_error(reason)}"}
+    end
   end
 
   # The lock keeps a send from starting on a draft being deleted.
