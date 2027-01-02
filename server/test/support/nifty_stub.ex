@@ -90,6 +90,7 @@ defmodule Flipper.NiftyStub do
       attributes: [
         attribute("offers", "Allow best offers?", [%{id: "no", name: "No"}]),
         attribute("type", "Type", [%{id: "flashlight", name: "Flashlight"}]),
+        attribute("size", "Size", [%{id: "large", name: "Large"}]),
         attribute("ship", "Shipping policy", [], %{dynamicProvider: %{id: "policies"}}),
         attribute("returns", "Return policy", []),
         %{id: "brand", name: "Brand", type: "enum", required: false}

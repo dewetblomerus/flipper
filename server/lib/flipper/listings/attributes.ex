@@ -1,7 +1,8 @@
 defmodule Flipper.Listings.Attributes do
   @moduledoc """
   Turns the attributes Nifty lists for the chosen categories into questions for Claude, and
-  the answers into `edit_item` attribute entries. Some have a fixed answer.
+  the answers into `edit_item` attribute entries. Some have a fixed answer. Sizes are left
+  blank for a person.
   """
 
   @return_policy "Returns Accepted,Buyer,30 Days,Money Back,Int"
@@ -22,6 +23,7 @@ defmodule Flipper.Listings.Attributes do
     required =
       for market <- @markets,
           %{"required" => true} = attribute <- attributes[market],
+          not size?(attribute),
           do: {market, with_members(attribute, policies)}
 
     asked =
@@ -63,6 +65,9 @@ defmodule Flipper.Listings.Attributes do
   def shipping_entry(attribute_id, policy_id, name),
     do:
       enum_entry(attribute_id, %{"type" => "dynamic", "externalId" => policy_id, "name" => name})
+
+  # "Size", "Size type", "US Shoe Size", and the like.
+  defp size?(%{"name" => name}), do: name =~ ~r/\bsize\b/i
 
   defp shipping_members({"ebay", %{"name" => @shipping, "members" => members}}), do: members
   defp shipping_members(_attribute), do: nil

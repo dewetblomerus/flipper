@@ -34,7 +34,7 @@ Once a draft is described, one job picks its details. It runs in the sends' queu
 1. `search_categories` for the eBay and Poshmark paths Claude guessed. Claude picks from the matches.
 2. `get_category_attributes` for both picks.
 3. `load_dynamic_attributes`, which returns the account's shipping, return, and payment policies.
-4. Claude picks the shipping policy and fills each required field, including Poshmark's size and original price.
+4. Claude picks the shipping policy and fills each required field, including Poshmark's original price. Size fields stay blank.
 
 Best offers and irregular package are No, payment is eBay Payments, and returns are 30 days, paid by the buyer. A person can change the categories and shipping policy on `/drafts/:id`. A new category fills its fields again. A failure waits for Retry.
 

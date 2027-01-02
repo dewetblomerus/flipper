@@ -116,6 +116,8 @@ defmodule Flipper.ListingsTest do
         "poshmark" => "Home > Decor > Lanterns",
         "ebay.Shipping_policy" => "Ground $8.99",
         "ebay.Type" => "Flashlight",
+        # Never used: sizes are left blank.
+        "ebay.Size" => "Large",
         "poshmark.Original_price" => 40
       }
 
