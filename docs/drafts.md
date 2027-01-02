@@ -45,9 +45,3 @@ Send to Nifty needs a title, description, SKU, price, condition, eBay and Poshma
 A daily job deletes the photo folder of each draft sent more than 7 days ago, going by `nifty_sent_at`. The draft and its photo rows stay. Its pages show the note's text and say the photos are deleted. An unsent draft keeps its photos.
 
 A draft can be deleted from its page, or several at once by selecting them on `/drafts`. Both ask for confirmation, then remove the draft, its photos and their files for good, and cancel its jobs. Nothing is sent to Nifty, and an item already there stays. A draft in `sending` cannot be deleted.
-
-# To-do
-
-## Published listing
-
-A published eBay listing is a `listings` row with `ebay_listing_id`. It references the draft.
