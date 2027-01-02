@@ -23,7 +23,11 @@ deploy() {
     exit 1
   fi
 
-  git pull --ff-only
+  # The rest runs from the pulled script, so this deploy gets its changes.
+  if [ "${1:-}" != --pulled ]; then
+    git pull --ff-only
+    exec ./deploy.sh --pulled
+  fi
 
   # Docker would create a missing folder as root, which Flipper can't write.
   mkdir -p "$HOME/flipper-data/photos" "$HOME/flipper-data/nifty" \
