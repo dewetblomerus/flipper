@@ -18,7 +18,7 @@ The image builds a release. `.env.example` lists the required variables.
 Optional:
 
 - `PORT` (4000), `POOL_SIZE` (10)
-- `PHOTO_DIR`, `SEEDS_DIR`, `NIFTY_DIR`: under `/data` in the image
+- `PHOTO_DIR`, `SEEDS_DIR`, `NIFTY_DIR`, `LOG_DIR`: under `/data` in the image
 
 ## Raspberry Pi
 
@@ -61,4 +61,5 @@ Saves rewrite `server/priv/repo/seeds/`. Commit and push from the Pi, and pull o
 
 - Photos: `~/flipper-data/photos`
 - Nifty sign-in: `~/flipper-data/nifty`
+- [Logs](../docs/logs.md): `~/flipper-data/logs`
 - Database: the `flipper_postgres` volume

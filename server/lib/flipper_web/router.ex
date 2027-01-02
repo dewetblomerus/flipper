@@ -18,6 +18,11 @@ defmodule FlipperWeb.Router do
     plug :accepts, ["html"]
   end
 
+  # Agents fetch it with no session and any Accept header.
+  scope "/", FlipperWeb do
+    get "/logs", LogController, :index
+  end
+
   scope "/", FlipperWeb do
     pipe_through :share
 

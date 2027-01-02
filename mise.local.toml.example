@@ -1,5 +1,7 @@
 # Copy to mise.local.toml (gitignored) and fill in.
 [env]
+# Where the Pi's Flipper answers, such as https://flipper.example.com. Agents read its logs there.
+FLIPPER_URL = ""
 # The Pushover application's API token.
 PUSHOVER_TOKEN = ""
 # Your Pushover user key.

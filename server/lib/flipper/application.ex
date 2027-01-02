@@ -3,9 +3,12 @@ defmodule Flipper.Application do
 
   use Application
 
+  alias Flipper.Logs.Jobs
+
   @impl true
   def start(_type, _args) do
     Logger.add_handlers(:flipper)
+    Jobs.attach()
 
     children = [
       FlipperWeb.Telemetry,

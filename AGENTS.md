@@ -8,6 +8,11 @@
 - Ask before sending a live request by hand.
 - Tests stub every request. Restore application env rather than deleting it.
 
+## Logs
+
+- For a bug on the Pi, fetch `$FLIPPER_URL/logs` ([parameters](docs/logs.md)).
+- `mise.local.toml` sets `FLIPPER_URL`. Keep its value out of the repo.
+
 ## Dependencies
 
 - `mix hex.audit` runs in the pre-commit hook and blocks the commit.

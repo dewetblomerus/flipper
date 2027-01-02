@@ -2,7 +2,7 @@ defmodule Flipper.ReleaseConfigTest do
   # Sets environment variables.
   use ExUnit.Case, async: false
 
-  @required ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SEEDS_DIR PHOTO_DIR NIFTY_DIR)
+  @required ~w(DATABASE_URL SECRET_KEY_BASE PHX_HOST SEEDS_DIR PHOTO_DIR NIFTY_DIR LOG_DIR)
   @names @required ++ ~w(PUSHOVER_TOKEN PUSHOVER_USER ANTHROPIC_API_KEY)
 
   setup do
