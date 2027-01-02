@@ -8,7 +8,7 @@ Chrome on Android installs Flipper from `manifest.webmanifest`, which puts Flipp
 
 Each saved photo queues one job that sends it to Claude Haiku with the `sticky_note` prompt. The answer says whether the photo is a sticky note, with all the note's text, and its SKU, price, and condition where the note gives them. `/photos` lists the inbox. Its Show photos in drafts switch, off by default and kept in the URL as `?drafted=true`, adds the photos of drafts after the inbox, each with a link to its draft. The page shows each photo as Reading, Item, Note with those details, or the error with Retry. Each minute, an unread photo with no job left to run it gets an error, so Retry shows. A photo over 7.5 MB or 8000 px on a side is sent as a JPEG 2576 px on its long side. The file stays as it is.
 
-Each inbox photo can be deleted: one from its page, `/photos/:id`, or several by selecting them on `/photos`. Both ask for confirmation, then remove the photo and its file for good. A draft's photos are deleted only with their draft.
+Each inbox photo can be deleted: one from its page, `/photos/:id`, or several by selecting them on `/photos`. Both ask for confirmation, then remove the photo and its file for good. A draft's photos are deleted with their draft, or [after it is sent](#review-and-send).
 
 ## Grouping
 
@@ -30,13 +30,15 @@ Each chosen description, Claude's or a person's, starts one personalization job.
 
 ## Review and send
 
-`/drafts` lists each unsent draft with its first photo, furthest state first, then oldest, and updates as drafts change. `/drafts/:id` opens one.
+`/drafts` lists each unsent draft with its first photo, furthest state first, then oldest. Sent drafts follow, latest sent first. The list updates as drafts change. `/drafts/:id` opens one.
 
 `/` shows one pending decision at a time as that draft's page: drafts to send, oldest first. A draft is offered once its description is written, or has failed. The page keeps a decision while its draft stays `titled`, then shows the next. With none pending, it says Nothing to decide until one arrives.
 
 `/drafts/:id` shows a `titled` draft's title, SKU, price, condition, description, note, and item photos. Edit changes the title, description, price, SKU, and condition. It waits until Claude has finished the description. Changing the canned description replaces an edited one.
 
 Send to Nifty needs a title, description, SKU, price, condition, and 1 to 24 item photos. The page says what is missing. It moves the draft to `sending`, and `/` shows the next one. [One job](nifty.md#sending-a-draft) sends it and moves it to `sent`, where its page links to the item in Nifty. A failed send returns the draft to `titled` with the error.
+
+A daily job deletes the photo folder of each draft sent more than 7 days ago, going by `nifty_sent_at`. The draft and its photo rows stay. Its pages show the note's text and say the photos are deleted. An unsent draft keeps its photos.
 
 A draft can be deleted from its page, or several at once by selecting them on `/drafts`. Both ask for confirmation, then remove the draft, its photos and their files for good, and cancel its jobs. Nothing is sent to Nifty, and an item already there stays. A draft in `sending` cannot be deleted.
 

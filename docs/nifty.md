@@ -54,4 +54,3 @@ mix nifty call search_categories args.json
 # To-do
 
 - Suggest each listing's category and fill its required attributes.
-- Delete a sent draft's photo folder 7 days after `nifty_sent_at`.

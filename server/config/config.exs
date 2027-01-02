@@ -19,6 +19,7 @@ config :flipper, Oban,
   cron: [
     crontab: [
       {"@daily", Flipper.Workers.CheckNifty},
+      {"@daily", Flipper.Workers.DeleteSentPhotos},
       {"* * * * *", Flipper.Workers.RecordLostClassifications},
       {"* * * * *", Flipper.Workers.GroupPhotos}
     ]

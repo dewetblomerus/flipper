@@ -187,6 +187,11 @@ defmodule Flipper.Photos do
   end
 
   @doc """
+  Whether the photo's file is there to show.
+  """
+  def stored?(%Photo{} = photo), do: match?({:ok, _, _}, photo_file(photo))
+
+  @doc """
   Where a stored photo path is on disk. Stored paths are relative to the photo folder.
   """
   def path(relative), do: Path.join(photo_dir(), relative)

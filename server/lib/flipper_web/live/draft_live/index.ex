@@ -2,6 +2,7 @@ defmodule FlipperWeb.DraftLive.Index do
   use FlipperWeb, :live_view
 
   alias Flipper.Drafts
+  alias Flipper.Photos
 
   @impl true
   def render(assigns) do
@@ -101,6 +102,6 @@ defmodule FlipperWeb.DraftLive.Index do
   defp count(1), do: "1 draft"
   defp count(number), do: "#{number} drafts"
 
-  defp first_photo(%{photos: [photo | _]}), do: photo
+  defp first_photo(%{photos: [photo | _]}), do: if(Photos.stored?(photo), do: photo)
   defp first_photo(_draft), do: nil
 end

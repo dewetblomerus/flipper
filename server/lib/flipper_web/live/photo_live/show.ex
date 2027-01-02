@@ -24,7 +24,13 @@ defmodule FlipperWeb.PhotoLive.Show do
         </:actions>
       </.header>
 
-      <img src={~p"/photos/#{@photo}/original"} alt="Photo" class="max-w-full rounded-lg" />
+      <img
+        :if={Photos.stored?(@photo)}
+        src={~p"/photos/#{@photo}/original"}
+        alt="Photo"
+        class="max-w-full rounded-lg"
+      />
+      <p :if={not Photos.stored?(@photo)} id="photo-deleted">Photo deleted.</p>
       <div id="read-as"><.classification photo={@photo} /></div>
       <.link
         :if={@photo.draft_id}

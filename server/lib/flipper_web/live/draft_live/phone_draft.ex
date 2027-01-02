@@ -9,6 +9,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
   alias Flipper.Drafts
   alias Flipper.Drafts.Condition
   alias Flipper.Drafts.Sending
+  alias Flipper.Photos
   alias FlipperWeb.DraftLive.Description
 
   attr :draft, Flipper.Drafts.Draft, required: true
@@ -21,7 +22,11 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
     {notes, items} = Enum.split_with(assigns.draft.photos, & &1.has_note)
 
     assigns =
-      assign(assigns, notes: notes, items: items, missing: Sending.missing(assigns.draft))
+      assign(assigns,
+        notes: notes,
+        items: Enum.filter(items, &show?(assigns.draft, &1)),
+        missing: Sending.missing(assigns.draft)
+      )
 
     ~H"""
     <Layouts.app flash={@flash} width="max-w-5xl">
@@ -146,12 +151,21 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
         id="note"
         class="flex gap-4 rounded-xl border border-base-300 p-4"
       >
-        <img src={~p"/photos/#{note}/original"} alt="Sticky note" class="w-32 self-start rounded-lg" />
+        <img
+          :if={show?(@draft, note)}
+          src={~p"/photos/#{note}/original"}
+          alt="Sticky note"
+          class="w-32 self-start rounded-lg"
+        />
         <div class="space-y-2 text-sm">
           <p class="whitespace-pre-line">{note.note_text}</p>
           <p :if={note.note_condition}>Condition on the note: {note.note_condition}</p>
         </div>
       </section>
+
+      <p :if={@draft.state == "sent" and @items == []} id="photos-deleted" class="text-sm">
+        Photos deleted.
+      </p>
 
       <div id="item-photos" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <img
@@ -174,6 +188,10 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
     </Layouts.app>
     """
   end
+
+  # A sent draft's photos are deleted in time.
+  defp show?(%{state: "sent"}, photo), do: Photos.stored?(photo)
+  defp show?(_draft, _photo), do: true
 
   defp details(draft) do
     [

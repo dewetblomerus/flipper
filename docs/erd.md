@@ -74,7 +74,7 @@ erDiagram
 - `photos.position` is unique per draft. Deleting a draft deletes its photos.
 - A photo without a draft is in the uploads inbox. `draft_id` and `position` are both null or both set.
 - `photos.captured_at` is when a shared photo was taken, from its EXIF data. A time without an offset is read as UTC. It is null when the file has none.
-- `photos.original_path` is relative to the photo folder: `inbox/<file>` or `drafts/<folder>/<file>`. The file is never changed.
+- `photos.original_path` is relative to the photo folder: `inbox/<file>` or `drafts/<folder>/<file>`. The file is never changed, and a sent draft's is deleted after 7 days.
 - Seeds fill each empty table from its file in `server/priv/repo/seeds/`. Seeds never overwrite.
 - `photos.has_note` says whether the photo is a sticky note, and is null until Claude answers. `note_text`, `note_sku`, `note_price`, and `note_condition` are what the note says, each null when it doesn't. `classification_error` is the last failed classification. Retry clears it.
 - `prompts.slug` is `classification`, `personalization`, `sticky_note`, or `title`. The app reads prompts by slug. The slug is set on create only.
