@@ -1,18 +1,22 @@
 defmodule Flipper.Nifty.Listing do
   @moduledoc """
-  Makes a Nifty draft item, with eBay and Poshmark drafts, from a draft. It saves the
+  Makes a Nifty draft item, with eBay and Poshmark drafts and their details, from a draft.
+  It saves the
   item's id as soon as Nifty answers, so sending again continues with the same item. It
   never publishes, and applies edits only to an item whose listings are all drafts.
   """
 
   alias Flipper.Drafts
   alias Flipper.Drafts.Draft
+  alias Flipper.Listings.Attributes
   alias Flipper.Nifty
   alias Flipper.Photos
   alias Flipper.Repo
   alias Vix.Vips.Image
 
   @marketplaces ["eBay", "Poshmark"]
+  @category_fields %{"ebay" => :ebay_category_id, "poshmark" => :poshmark_category_id}
+  @unfilled "Fill the category's fields in Nifty. "
   # The types Nifty takes as they are. Any other is sent as a JPEG.
   @extensions %{"image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"}
   @unanswered "Nifty gave no answer, so it may have the item. Check Nifty before sending again."
@@ -35,9 +39,10 @@ defmodule Flipper.Nifty.Listing do
          :ok <- all_drafts(item),
          {:ok, changes} <- changes(client, draft, item, photos, new?),
          :ok <- save(client, draft, changes),
+         {:ok, note} <- save_guesses(client, draft, item),
          {:ok, item} <- read(client, draft),
          :ok <- has_photos(item) do
-      mark_sent(draft)
+      mark_sent(draft, note)
     end
   end
 
@@ -107,8 +112,56 @@ defmodule Flipper.Nifty.Listing do
 
     with {:ok, staged?} <- photos_staged?(client, draft, new?),
          attached? = staged? or List.wrap(item["imageIds"]) != [],
-         {:ok, media} <- media(client, photos, attached?) do
-      {:ok, Map.merge(text, media)}
+         {:ok, media} <- media(client, photos, attached?),
+         {:ok, listings} <- listings(draft, item) do
+      {:ok, text |> Map.merge(media) |> Map.put(:listings, listings)}
+    end
+  end
+
+  # Each listing's category, shipping policy, and fixed attributes.
+  defp listings(draft, item) do
+    entries =
+      for {market, listing} <- by_market(item) do
+        details = draft.listing_attributes[market]
+
+        %{
+          id: listing["id"],
+          category: Map.fetch!(draft, @category_fields[market]),
+          attributes: details["fixed"] ++ shipping(draft, details)
+        }
+      end
+
+    if length(entries) == length(@marketplaces),
+      do: {:ok, entries},
+      else: {:error, "Nifty shows no eBay and Poshmark listing on the item"}
+  end
+
+  defp by_market(item) do
+    for %{"marketplace" => marketplace} = listing <- item["listings"],
+        marketplace in @marketplaces,
+        do: {String.downcase(marketplace), listing}
+  end
+
+  defp shipping(draft, %{"shipping_id" => id}) when is_binary(id),
+    do: [Attributes.shipping_entry(id, draft.shipping_policy_id, draft.shipping_policy)]
+
+  defp shipping(_draft, _details), do: []
+
+  # Claude's attributes go apart. One Nifty refuses leaves the rest saved, with a note.
+  defp save_guesses(client, draft, item) do
+    entries =
+      for {market, listing} <- by_market(item),
+          guessed = draft.listing_attributes[market]["guessed"],
+          guessed != [],
+          do: %{id: listing["id"], attributes: guessed}
+
+    changes = if entries == [], do: %{}, else: %{listings: entries}
+
+    case save(client, draft, changes) do
+      :ok -> {:ok, nil}
+      {:error, {:rejected, reason}} -> {:ok, @unfilled <> reason}
+      {:error, {:unsafe, reason}} -> {:ok, @unfilled <> reason}
+      error -> error
     end
   end
 
@@ -204,18 +257,20 @@ defmodule Flipper.Nifty.Listing do
 
   defp safe_to_apply(staged) do
     {:error,
-     "Nifty wouldn't save the draft: #{inspect(staged["errors"])}, " <>
-       "would republish #{inspect(staged["marketplacesToRepublish"])}"}
+     {:unsafe,
+      "Nifty wouldn't save the draft: #{inspect(staged["errors"])}, " <>
+        "would republish #{inspect(staged["marketplacesToRepublish"])}"}}
   end
 
   defp has_photos(%{"imageIds" => [_ | _]}), do: :ok
   defp has_photos(_item), do: {:error, "Nifty shows no photos on the item"}
 
-  defp mark_sent(draft) do
+  defp mark_sent(draft, note) do
     {:ok, _draft} =
       Repo.transaction(fn ->
         {:ok, draft} = Drafts.transition(Drafts.lock_draft(draft.id), :sent)
-        {:ok, draft} = Drafts.update_draft(draft, nifty_sent_at: DateTime.utc_now())
+        changes = [nifty_sent_at: DateTime.utc_now(), listing_error: note]
+        {:ok, draft} = Drafts.update_draft(draft, changes)
         draft
       end)
 

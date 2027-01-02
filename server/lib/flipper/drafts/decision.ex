@@ -29,13 +29,15 @@ defmodule Flipper.Drafts.Decision do
     Repo.exists?(from d in Draft, where: d.id == ^id and d.state == ^@kinds[kind])
   end
 
-  # A draft is offered once Claude has finished with its description, or failed.
+  # A draft is offered once Claude has finished with its description and listing details,
+  # or failed.
   defp draft_ids(:send, state) do
     Repo.all(
       from d in in_state(state),
         where:
-          not is_nil(d.description) or not is_nil(d.description_error) or
-            not is_nil(d.personalization_error)
+          not is_nil(d.description_error) or
+            ((not is_nil(d.description) or not is_nil(d.personalization_error)) and
+               (not is_nil(d.listing_attributes) or not is_nil(d.listing_error)))
     )
   end
 

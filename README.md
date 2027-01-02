@@ -4,7 +4,7 @@ A small Phoenix LiveView + PostgreSQL app that prepares marketplace listings for
 
 ## What it does
 
-Photos shared from an Android phone land in an uploads inbox, where each sticky note closes a group of item photos that becomes a draft. Claude titles it, chooses a canned description, and personalizes it. A person connects Flipper to [Nifty](https://nifty.ai) on `/nifty`, then reviews each draft and sends it there as eBay and Poshmark drafts.
+Photos shared from an Android phone land in an uploads inbox, where each sticky note closes a group of item photos that becomes a draft. Claude titles it, chooses and personalizes a canned description, and picks its categories and policies. A person connects Flipper to [Nifty](https://nifty.ai) on `/nifty`, then reviews each draft and sends it there as eBay and Poshmark drafts.
 
 ### States
 

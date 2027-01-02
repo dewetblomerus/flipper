@@ -8,6 +8,8 @@ defmodule Flipper.AiTest do
   @titles ["Cosmetics", "New item"]
   @facts [{"Title", "Lipstick"}, {"Condition", "New"}]
 
+  @described ~s({"title":"Cosmetics","personalization":" Red. ","ebay_category":"Beauty > Lips","poshmark_category":"Makeup > Lips"})
+
   setup do
     path = Path.join(System.tmp_dir!(), "ai-test-#{System.unique_integer([:positive])}.jpg")
     File.write!(path, "jpeg-bytes")
@@ -20,11 +22,17 @@ defmodule Flipper.AiTest do
 
     Req.Test.stub(Ai, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
+      send(parent, {:raw, body})
       send(parent, {:request, conn, Jason.decode!(body)})
-      Req.Test.json(conn, answer(~s({"title":"Cosmetics"})))
+      Req.Test.json(conn, answer(@described))
     end)
 
-    assert {:ok, "Cosmetics"} = Ai.choose("Choose one.", @facts, photo, @titles)
+    assert {:ok, %{"title" => "Cosmetics", "personalization" => "Red."}} =
+             Ai.describe("Choose one.", @facts, photo, @titles)
+
+    # Claude answers in the schema's order, so it chooses before it writes.
+    assert_received {:raw, raw}
+    assert raw =~ ~r/"properties":\{"title".*"personalization".*"ebay_category"/s
 
     assert_received {:request, conn, body}
     assert conn.host == "api.anthropic.com"
@@ -34,7 +42,7 @@ defmodule Flipper.AiTest do
 
     assert body["model"] == "claude-opus-5-5"
     assert body["system"] == "Choose one."
-    assert body["output_config"]["effort"] == "low"
+    assert body["output_config"]["effort"] == "medium"
     assert body["output_config"]["format"]["schema"]["properties"]["title"]["enum"] == @titles
 
     assert [image, %{"type" => "text", "text" => "Title: Lipstick\nCondition: New"}] =
@@ -77,7 +85,7 @@ defmodule Flipper.AiTest do
   test "returns a refusal", %{photo: photo} do
     Req.Test.stub(Ai, &Req.Test.json(&1, %{"stop_reason" => "refusal", "content" => []}))
 
-    assert {:error, "Claude refused"} = Ai.choose("Choose one.", @facts, photo, @titles)
+    assert {:error, "Claude refused"} = Ai.describe("Choose one.", @facts, photo, @titles)
   end
 
   test "returns the error Claude answers with", %{photo: photo} do
@@ -88,12 +96,12 @@ defmodule Flipper.AiTest do
     end)
 
     assert {:error, "Claude returned 400: bad request"} =
-             Ai.choose("Choose one.", @facts, photo, @titles)
+             Ai.describe("Choose one.", @facts, photo, @titles)
   end
 
   test "refuses a photo type Claude can't read", %{photo: {path, _type}} do
     assert {:error, "Claude can't read image/heic photos"} =
-             Ai.choose("Choose one.", @facts, {path, "image/heic"}, @titles)
+             Ai.describe("Choose one.", @facts, {path, "image/heic"}, @titles)
   end
 
   test "read_note asks Haiku about the photo alone", %{photo: photo} do

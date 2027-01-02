@@ -10,6 +10,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
   alias Flipper.Drafts.Condition
   alias Flipper.Drafts.Sending
   alias FlipperWeb.DraftLive.Description
+  alias FlipperWeb.DraftLive.Listing
 
   attr :draft, Flipper.Drafts.Draft, required: true
   attr :flash, :map, required: true
@@ -163,6 +164,12 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
           class="aspect-square w-full rounded-lg bg-base-200 object-contain"
         />
       </div>
+
+      <Listing.section
+        :if={@draft.state != "grouped" and is_nil(@edit_form)}
+        draft={@draft}
+        locked={@draft.state != "titled"}
+      />
 
       <Description.section
         :if={@draft.state != "grouped" and is_nil(@edit_form)}

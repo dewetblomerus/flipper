@@ -22,6 +22,19 @@ defmodule Flipper.Drafts.Draft do
     field :description_error, :string
     field :personalization, :string
     field :personalization_error, :string
+    field :ebay_category_guess, :string
+    field :poshmark_category_guess, :string
+    field :ebay_category_id, :string
+    field :ebay_category, :string
+    field :poshmark_category_id, :string
+    field :poshmark_category, :string
+    field :shipping_policy_id, :string
+    field :shipping_policy, :string
+    # What the dropdowns offer: `"ebay"`, `"poshmark"`, and `"shipping"`, as `[id, name]`.
+    field :listing_choices, :map
+    # Nifty attribute edits, by listing. Nil until filled.
+    field :listing_attributes, :map
+    field :listing_error, :string
     belongs_to :canned_description, Flipper.Descriptions.CannedDescription
     has_many :photos, Flipper.Photos.Photo
 

@@ -1,6 +1,6 @@
-defmodule Flipper.Workers.ChooseDescription do
+defmodule Flipper.Workers.DescribeDraft do
   @moduledoc """
-  Asks Claude to choose a draft's canned description.
+  Asks Claude to describe a draft: its canned description and categories.
   """
 
   use Oban.Worker,
@@ -19,7 +19,7 @@ defmodule Flipper.Workers.ChooseDescription do
 
   @impl true
   def perform(%Oban.Job{args: %{"draft_id" => id}, attempt: attempt, max_attempts: max_attempts}) do
-    case Descriptions.choose(id) do
+    case Descriptions.describe(id) do
       :ok ->
         :ok
 
