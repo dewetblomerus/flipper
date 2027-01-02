@@ -17,6 +17,7 @@ defmodule FlipperWeb.DraftLive.Show do
       form={@description_form}
       canned={@canned}
       edit_form={@edit_form}
+      edit_focus={@edit_focus}
     />
     """
   end
@@ -36,6 +37,7 @@ defmodule FlipperWeb.DraftLive.Show do
      |> assign(:page_title, "Show Draft")
      |> assign(:canned, Descriptions.list_canned())
      |> assign(:edit_form, nil)
+     |> assign(:edit_focus, nil)
      |> assign_draft(draft)}
   end
 
@@ -77,7 +79,15 @@ defmodule FlipperWeb.DraftLive.Show do
 
   @impl true
   def handle_event("edit", _params, socket) do
-    {:noreply, assign(socket, :edit_form, edit_form(Sending.change(socket.assigns.draft)))}
+    draft = socket.assigns.draft
+    blank = Sending.blank_fields(draft)
+    # Sent as blank params, so the form shows their errors before a person types.
+    changeset = Sending.change(draft, Map.new(blank, &{Atom.to_string(&1), ""}))
+
+    {:noreply,
+     socket
+     |> assign(:edit_focus, List.first(blank))
+     |> assign(:edit_form, edit_form(%{changeset | action: :validate}))}
   end
 
   def handle_event("cancel_edit", _params, socket),

@@ -18,6 +18,7 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
   attr :form, Phoenix.HTML.Form, required: true
   attr :canned, :list, required: true
   attr :edit_form, Phoenix.HTML.Form, default: nil, doc: "set while a person edits"
+  attr :edit_focus, :atom, default: nil, doc: "the field focused when the edit form opens"
 
   def page(assigns) do
     {notes, items} = Enum.split_with(assigns.draft.photos, & &1.has_note)
@@ -115,22 +116,48 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
         phx-change="validate_edit"
         phx-submit="save_edit"
       >
-        <.input field={@edit_form[:title]} type="text" label="Title" maxlength="80" />
+        <.input
+          field={@edit_form[:title]}
+          type="text"
+          label="Title"
+          maxlength="80"
+          required
+          phx-mounted={focus(@edit_focus, :title)}
+        />
         <.input
           field={@edit_form[:description]}
           type="textarea"
           label="Description"
           rows="10"
           maxlength="1500"
+          required
+          phx-mounted={focus(@edit_focus, :description)}
         />
-        <.input field={@edit_form[:price]} type="number" label="Price" step="0.01" min="0.01" />
-        <.input field={@edit_form[:sku]} type="text" label="SKU" maxlength="50" />
+        <.input
+          field={@edit_form[:price]}
+          type="number"
+          label="Price"
+          step="0.01"
+          min="0.01"
+          required
+          phx-mounted={focus(@edit_focus, :price)}
+        />
+        <.input
+          field={@edit_form[:sku]}
+          type="text"
+          label="SKU"
+          maxlength="50"
+          required
+          phx-mounted={focus(@edit_focus, :sku)}
+        />
         <.input
           field={@edit_form[:condition]}
           type="select"
           label="Condition"
           prompt="Choose a condition"
           options={Condition.options()}
+          required
+          phx-mounted={focus(@edit_focus, :condition)}
         />
         <footer>
           <.button variant="primary" phx-disable-with="Saving...">Save</.button>
@@ -195,6 +222,9 @@ defmodule FlipperWeb.DraftLive.PhoneDraft do
     </Layouts.app>
     """
   end
+
+  defp focus(field, field), do: JS.focus()
+  defp focus(_focused, _field), do: nil
 
   # A sent draft's photos are deleted in time.
   defp show?(%{state: "sent"}, photo), do: Photos.stored?(photo)

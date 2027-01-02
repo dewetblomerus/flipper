@@ -98,6 +98,27 @@ defmodule FlipperWeb.SendToNiftyTest do
     assert has_element?(view, "#auto-send-#{draft.id}")
   end
 
+  test "Edit marks the blank fields and saves only with all of them", %{conn: conn} do
+    draft = phone_draft(price: nil, condition: nil)
+    {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
+
+    view |> element("#edit-draft") |> render_click()
+
+    assert has_element?(view, "#edit-form", "can't be blank")
+    assert has_element?(view, "#edit_price.input-error")
+    assert has_element?(view, "#edit_condition.select-error")
+    refute has_element?(view, "#edit_title.input-error")
+    assert has_element?(view, "#edit_price[required][phx-mounted]")
+    refute has_element?(view, "#edit_condition[phx-mounted]")
+
+    blank = %{title: " ", description: "", price: "", sku: "", condition: ""}
+    html = view |> form("#edit-form", edit: blank) |> render_submit()
+
+    assert length(String.split(html, "can&#39;t be blank")) == 6
+    assert has_element?(view, "#edit-form")
+    assert Repo.get!(Draft, draft.id).title == draft.title
+  end
+
   test "Edit saves the title, description, price, SKU, and condition", %{conn: conn} do
     draft = phone_draft(price: nil, condition: nil)
     {:ok, view, _html} = live(conn, ~p"/drafts/#{draft}")
