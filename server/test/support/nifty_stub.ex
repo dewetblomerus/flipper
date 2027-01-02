@@ -90,7 +90,9 @@ defmodule Flipper.NiftyStub do
       attributes: [
         attribute("offers", "Allow best offers?", [%{id: "no", name: "No"}]),
         attribute("type", "Type", [%{id: "flashlight", name: "Flashlight"}]),
-        attribute("size", "Size", [%{id: "large", name: "Large"}]),
+        attribute("size", "Size", [], %{
+          scales: [%{id: "uk", name: "UK"}, %{id: "us", name: "US"}]
+        }),
         attribute("ship", "Shipping policy", [], %{dynamicProvider: %{id: "policies"}}),
         attribute("returns", "Return policy", []),
         %{id: "brand", name: "Brand", type: "enum", required: false}
@@ -101,6 +103,21 @@ defmodule Flipper.NiftyStub do
   defp result("get_category_attributes", _arguments, _applied) do
     price = %{id: "price", name: "Original price", type: "numeric", required: true}
     %{attributes: [Map.put(price, :inputs, [%{id: "dollars"}])]}
+  end
+
+  defp result("search_attribute_members", _arguments, _applied) do
+    members = [
+      %{id: "large-uk", name: "Large", scaleId: "uk"},
+      %{id: "large", name: "Large", scaleId: "us"},
+      %{
+        id: "small",
+        name: "Small",
+        scaleId: "us",
+        availableWhen: [%{attributeId: "type", members: [%{id: "lantern", name: "Lantern"}]}]
+      }
+    ]
+
+    %{attribute: %{id: "size", members: members}}
   end
 
   defp result("load_dynamic_attributes", _arguments, _applied) do

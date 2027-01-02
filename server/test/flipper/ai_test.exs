@@ -40,7 +40,7 @@ defmodule Flipper.AiTest do
     assert Plug.Conn.get_req_header(conn, "x-api-key") == ["test-key"]
     assert Plug.Conn.get_req_header(conn, "anthropic-version") == ["2026-10-21"]
 
-    assert body["model"] == "claude-opus-5-5"
+    assert body["model"] == "claude-sonnet-5-6"
     assert body["system"] == "Choose one."
     assert body["output_config"]["effort"] == "medium"
     assert body["output_config"]["format"]["schema"]["properties"]["title"]["enum"] == @titles

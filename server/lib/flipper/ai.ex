@@ -8,7 +8,7 @@ defmodule Flipper.Ai do
   alias Vix.Vips.Operation
 
   @url "https://api.anthropic.com/v1/messages"
-  @model "claude-opus-5-5"
+  @model "claude-sonnet-5-6"
   @note_model "claude-haiku-5-5"
   # The API takes 10 MB of base64, which is 7.5 MB of file, and 8000px a side.
   @max_bytes 7_500_000
@@ -56,11 +56,11 @@ defmodule Flipper.Ai do
   end
 
   @doc """
-  Answers each of `properties`, a list of `{name, JSON schema}`, about the item. Returns
-  `{:ok, answers}` or `{:error, message}`.
+  Answers each of `properties`, a list of `{name, JSON schema}`, about the item, from one
+  photo or a list of them. Returns `{:ok, answers}` or `{:error, message}`.
   """
-  def answer(prompt, facts, photo, properties),
-    do: ask(prompt, facts, photo, ordered_object(properties), "low")
+  def answer(prompt, facts, photos, properties),
+    do: ask(prompt, facts, photos, ordered_object(properties), "low")
 
   @doc """
   Writes the sentences that personalize a description. Returns `{:ok, text}` or
@@ -136,8 +136,12 @@ defmodule Flipper.Ai do
     %{object(properties) | properties: Jason.OrderedObject.new(properties)}
   end
 
-  defp ask(prompt, facts, {path, content_type}, schema, effort, model \\ @model) do
-    with {:ok, images} <- image_blocks([{path, content_type}], @max_side, @shrunk_side),
+  defp ask(prompt, facts, photos, schema, effort, model \\ @model) do
+    # A set of photos is sent smaller, to fit one request.
+    {max_side, shrunk_side} =
+      if is_list(photos), do: {@set_side, @set_side}, else: {@max_side, @shrunk_side}
+
+    with {:ok, images} <- image_blocks(List.wrap(photos), max_side, shrunk_side),
          {:ok, body} <- request(body(prompt, facts, images, schema, effort, model)) do
       answer(body)
     end
@@ -261,6 +265,9 @@ defmodule Flipper.Ai do
 
   defp answer(%{"stop_reason" => "refusal"}), do: {:error, "Claude refused"}
   defp answer(%{"stop_reason" => "max_tokens"}), do: {:error, "Claude ran out of tokens"}
+
+  defp answer(%{"stop_reason" => "schema_enforcement_failed"}),
+    do: {:error, "Claude's answer didn't match the schema"}
 
   defp answer(%{"content" => content}) do
     with %{"text" => text} <- Enum.find(content, &(&1["type"] == "text")),

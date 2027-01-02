@@ -55,10 +55,40 @@ defmodule Flipper.ListingsTest do
              NiftyStub.dynamic("returns", "333", "Returns Accepted,Buyer,30 Days,Money Back,Int")
            ]
 
-    assert ebay["guessed"] == [NiftyStub.predefined("type", "flashlight")]
+    assert ebay["guessed"] == [
+             NiftyStub.predefined("type", "flashlight"),
+             NiftyStub.predefined("size", "large")
+           ]
+
+    assert_received {:nifty, "search_attribute_members", arguments}
+    assert arguments == %{"attributeId" => "size", "scaleId" => "us"}
 
     assert [%{"type" => "numeric", "inputs" => [%{"value" => 40}]}] =
              filled.listing_attributes["poshmark"]["guessed"]
+  end
+
+  test "a size Claude can't tell stays blank, and says so", %{draft: draft} do
+    connect()
+    NiftyStub.stub()
+    stub_claude(fn -> :ok end, "Unknown")
+
+    assert :ok = fill(draft)
+
+    ebay = Repo.reload!(draft).listing_attributes["ebay"]
+    assert ebay["guessed"] == [NiftyStub.predefined("type", "flashlight")]
+    assert ["Size", "blank, fill in Nifty"] in ebay["shown"]
+  end
+
+  test "a size for another type of item stays blank", %{draft: draft} do
+    connect()
+    NiftyStub.stub()
+    stub_claude(fn -> :ok end, "Small")
+
+    assert :ok = fill(draft)
+
+    ebay = Repo.reload!(draft).listing_attributes["ebay"]
+    assert ebay["guessed"] == [NiftyStub.predefined("type", "flashlight")]
+    assert ["Size", "blank, fill in Nifty"] in ebay["shown"]
   end
 
   test "a person's category is filled again, and their shipping policy stays", %{draft: draft} do
@@ -111,7 +141,7 @@ defmodule Flipper.ListingsTest do
   end
 
   # The first question set picks categories, the second fills the fields.
-  defp stub_claude(meanwhile \\ fn -> :ok end) do
+  defp stub_claude(meanwhile \\ fn -> :ok end, size \\ "Large") do
     test = self()
 
     Req.Test.stub(Flipper.Ai, fn conn ->
@@ -124,8 +154,7 @@ defmodule Flipper.ListingsTest do
         "poshmark" => "Home > Decor > Lanterns",
         "ebay.Shipping_policy" => "Ground $8.99",
         "ebay.Type" => "Flashlight",
-        # Never used: sizes are left blank.
-        "ebay.Size" => "Large",
+        "ebay.Size" => size,
         "poshmark.Original_price" => 40
       }
 

@@ -28,7 +28,9 @@ defmodule Flipper.Listings do
   @fill_rules "Fill in the listing fields for this item. The shipping policy is " <>
                 "USPS Ground $6.99. Choose another only when the note or photos make it " <>
                 "certain that it applies, never on a guess about size or weight. An " <>
-                "original price is the likely retail price when new, in whole dollars."
+                "original price is the likely retail price when new, in whole dollars. " <>
+                "Read sizes from the note, or from a tag, label, or box in the photos, " <>
+                "and convert to the listed scale. Answer Unknown when none of them shows it."
 
   @doc """
   Queues the draft's listing details.
@@ -126,7 +128,7 @@ defmodule Flipper.Listings do
          {:ok, draft} <- categorize(client, draft, prompt_facts, photo),
          {:ok, attributes} <- attributes(client, draft),
          {:ok, policies} <- policies(client, attributes["ebay"]),
-         {:ok, filled} <- ask(draft, attributes, policies, prompt_facts, photo) do
+         {:ok, filled} <- ask(client, draft, attributes, policies, prompt_facts) do
       save(draft, filled)
     else
       {:error, {_kind, message}} -> {:error, message}
@@ -237,12 +239,53 @@ defmodule Flipper.Listings do
     end
   end
 
-  defp ask(draft, attributes, policies, facts, photo) do
+  # One call, with every item photo.
+  defp ask(client, draft, attributes, policies, facts) do
     plan = Attributes.plan(attributes, policies)
 
-    with {:ok, answer} <- Ai.answer(@fill_rules, facts, photo, plan.questions) do
+    with {:ok, loaded} <- load_members(client, plan.later),
+         {:ok, photos} <- item_files(draft),
+         plan = Attributes.add_members(plan, loaded),
+         {:ok, answer} <- Ai.answer(@fill_rules, facts, photos, plan.questions) do
       Attributes.fill(plan, answer, draft.shipping_policy_id)
     end
+  end
+
+  # Each later attribute's members, in their order.
+  defp load_members(client, later) do
+    later
+    |> Enum.reduce_while({:ok, []}, fn {_market, attribute}, {:ok, loaded} ->
+      case search_members(client, attribute) do
+        {:ok, members} -> {:cont, {:ok, [members | loaded]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, loaded} -> {:ok, Enum.reverse(loaded)}
+      error -> error
+    end
+  end
+
+  defp search_members(client, attribute) do
+    arguments =
+      case Attributes.scale(attribute) do
+        nil -> %{attributeId: attribute["id"]}
+        scale -> %{attributeId: attribute["id"], scaleId: scale}
+      end
+
+    case Nifty.call(client, "search_attribute_members", arguments) do
+      {:ok, %{"attribute" => %{"members" => members}}} -> {:ok, members}
+      {:ok, _other} -> {:error, "Nifty gave no #{attribute["name"]} list"}
+      error -> error
+    end
+  end
+
+  defp item_files(draft) do
+    files = draft.id |> Photos.item_photos() |> Enum.map(&Photos.photo_file/1)
+
+    if Enum.all?(files, &match?({:ok, _, _}, &1)),
+      do: {:ok, Enum.map(files, fn {:ok, path, type} -> {path, type} end)},
+      else: {:error, "an item photo is missing"}
   end
 
   # A category picked meanwhile has its own job, so this answer is dropped.
