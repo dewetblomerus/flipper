@@ -123,6 +123,13 @@
     ]
   },
   {
+    "title": "Used",
+    "body": [
+      "The item is used in good condition."
+    ],
+    "personalize_prompt": null
+  },
+  {
     "title": "Vintage",
     "body": [
       "Gently Pre-owned, but do keep in mind this is a vintage item, it will have some signs of aging or wear of use.",
