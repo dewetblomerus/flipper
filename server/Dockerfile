@@ -63,6 +63,7 @@ RUN mkdir /data && chown nobody /data
 ENV PHOTO_DIR=/data/photos
 ENV SEEDS_DIR=/data/seeds
 ENV NIFTY_DIR=/data/nifty
+ENV LOG_DIR=/data/logs
 
 ENV MIX_ENV="prod"
 

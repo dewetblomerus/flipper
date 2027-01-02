@@ -11,6 +11,7 @@ services:
     volumes:
       - ${HOME}/flipper-data/photos:/data/photos
       - ${HOME}/flipper-data/nifty:/data/nifty
+      - ${HOME}/flipper-data/logs:/data/logs
       - ./server/priv/repo/seeds:/data/seeds
     depends_on:
       postgres:

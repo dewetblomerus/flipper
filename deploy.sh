@@ -26,7 +26,8 @@ deploy() {
   git pull --ff-only
 
   # Docker would create a missing folder as root, which Flipper can't write.
-  mkdir -p "$HOME/flipper-data/photos" "$HOME/flipper-data/nifty"
+  mkdir -p "$HOME/flipper-data/photos" "$HOME/flipper-data/nifty" \
+    "$HOME/flipper-data/logs"
 
   PUID=$(id -u)
   PGID=$(id -g)

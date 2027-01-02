@@ -55,7 +55,12 @@ if config_env() == :prod do
     http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}],
     secret_key_base: required.("SECRET_KEY_BASE")
 
+  log_dir = required.("LOG_DIR")
+
+  config :flipper, :logger, [Flipper.Logs.handler(log_dir)]
+
   config :flipper,
+    log_dir: log_dir,
     seeds_dir: required.("SEEDS_DIR"),
     photo_dir: required.("PHOTO_DIR"),
     nifty_dir: required.("NIFTY_DIR")
